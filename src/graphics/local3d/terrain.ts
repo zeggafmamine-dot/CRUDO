@@ -1,23 +1,42 @@
 import * as THREE from "three/webgpu";
 import {HALF,GRID,TILE,vertexHeight,surface,smooth,noise} from "../../construction/terrain.ts";
-// Original monochrome seamless microtexture; no downloaded textures or models.
-function groundTexture(){
- const size=128,data=new Uint8Array(size*size*4);
+// Public CC0 preview of 3DTexel's Small Rock Grass (Lucas Anton Gomez).
+// Use luminance detail only, preserving the existing biome vertex colours.
+const groundPreview="https://3dtexel.com/wp-content/uploads/2025/02/Grass-Rocky-Ground_Diffuse.webp";
+function groundTexture(onReady:()=>void){
+ const size=256,data=new Uint8Array(size*size*4);
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const a=2*Math.PI*x/size,b=2*Math.PI*y/size;
   const grain=.45*Math.sin(17*a+2*Math.sin(9*b))+.28*Math.cos(23*b+3*Math.sin(8*a))+.15*Math.sin(37*a+29*b);
   const v=Math.round(229+20*grain);
   const i=(y*size+x)*4;data[i]=data[i+1]=data[i+2]=v;data[i+3]=255;
  }
- const t=new THREE.DataTexture(data,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
+ const t=new THREE.DataTexture(data,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;
+ let disposed=false; t.addEventListener("dispose",()=>{disposed=true;});
+ const apply=(img:HTMLImageElement)=>{
+  if(disposed)return false;
+  try{
+   const canvas=document.createElement("canvas");canvas.width=canvas.height=size;
+   const ctx=canvas.getContext("2d");if(!ctx)return false;
+   ctx.drawImage(img,0,0,size,size);
+   const pixels=ctx.getImageData(0,0,size,size).data;
+   let average=0;for(let i=0;i<pixels.length;i+=4)average+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+   average/=size*size;
+   for(let i=0;i<pixels.length;i+=4){const lum=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];const v=Math.round(Math.max(145,Math.min(255,232+(lum-average)*1.15)));data[i]=data[i+1]=data[i+2]=v;}
+   t.needsUpdate=true;onReady();return true;
+  }catch{return false;}
+ };
+ const load=(url:string,fallback?:()=>void)=>{if(disposed)return;const img=new Image();img.crossOrigin="anonymous";img.onload=()=>{if(!apply(img)&&!disposed)fallback?.();};img.onerror=()=>{if(!disposed)fallback?.();};img.src=url;};
+ load(new URL("textures/3dtexel/grass-rocky-ground.webp",document.baseURI).href,()=>load(groundPreview));
+ return t;
 }
 // Fixed visual resolution: geometry is created once, never changed by zoom or pan.
 export const TERRAIN_STEP=8;
-export function createTerrain(){
+export function createTerrain(onReady:()=>void=()=>{}){
  const group=new THREE.Group(),grid=new THREE.Group(),tiles:THREE.Mesh[]=[];
  const green=new THREE.Color("#47683c"),meadow=new THREE.Color("#839658"),dry=new THREE.Color("#a6a073"),earth=new THREE.Color("#947c60"),rock=new THREE.Color("#777a73"),peak=new THREE.Color("#b5b4aa");
  const color=new THREE.Color(),normal=new THREE.Vector3();
- const texture=groundTexture();
+ const texture=groundTexture(onReady);
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,map:texture});
  const gridMaterial=new THREE.LineBasicMaterial({color:"#4c4a36",transparent:true,opacity:.43,depthWrite:false});
  function build(x0:number,z0:number,step:number){
