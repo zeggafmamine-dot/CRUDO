@@ -41,3 +41,5 @@ Validación: https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46723680363.
 
 ### Paisaje 6 km
 Mapa 6144×6144 m (37,75 km²), 144 regiones de 512 m, resolución visual de 16 m a distancia y 4 m alrededor de la cámara; cuadrícula de 4 m cerca y 16 m en vista lejana. Se conserva la función de altura de 4 m para cimientos y tuberías. Render bajo demanda cuando la cámara o escena cambia, descarte de regiones por frustum y liberación de geometría detallada al alejarse. La transición de detalle y el rendimiento en hardware real requieren revisión visual. Modo histórico intacto.
+
+Validación: https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46724973448. Vista previa tras CI correcto: https://zeggafmamine-dot.github.io/CRUDO/preview/v0.3.0-large/ .
