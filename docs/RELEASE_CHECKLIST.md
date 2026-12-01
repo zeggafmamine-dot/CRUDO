@@ -1,0 +1,17 @@
+# Release checklist — v0.3.0
+
+The development branch is not approved for production deployment. Do not create docs/RELEASE_APPROVAL.md until these gates are reviewed and explicitly authorized.
+
+- [x] Stable main retained; development PR draft.
+- [x] Pinned dependency lockfile, npm ci, strict TypeScript and Vite build.
+- [x] Unit/fixture browser tests and automatic WebGL2 fallback.
+- [x] Real 1866 data and GEM availability from runner; isolated RLS SQL tests.
+- [ ] Native WebGPU on real GPU and fallback on multiple browsers/devices.
+- [ ] Visual parity and interaction on actual historical maps; test every scenario plus representative historical transitions, offshore attribution, actual CORS and missing-data behavior.
+- [ ] Profile actual geometry and memory, load larger catalogs/regions; worker/LOD/instancing strategy measured, not assumed.
+- [ ] Confirm licenses and notices for all code and datasets; replace ambiguous Cust/OWID data if rights cannot be established. Archive provenance and asset licenses. No paid release until cleared.
+- [ ] Dedicated CRUDO Supabase project only: from a dedicated checkout run supabase init, then supabase migration new crudo_initial; copy supabase/drafts/initial.sql to the generated migration, run local supabase start/db reset and test Auth, RLS, PostgREST, advisors. Do not link other projects; no secret keys in Git. SQL already tested in disposable vanilla PostgreSQL.
+- [ ] Review save schema and immutable data catalog versioning; actual cloud login/save UI.
+- [ ] Explicit owner approval and merge of reviewed PR. Configure GitHub Pages Source = GitHub Actions only after approval. Manual workflow dispatch on main with deploy=true; existing Pages is not changed by dev runs.
+
+Regional/local terrain, buildings, transport and economic mechanics can be implemented after the world engine is accepted. Electron and Steam are out of scope for this release.

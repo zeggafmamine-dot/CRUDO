@@ -16,3 +16,9 @@ Módulos de TypeScript: graphics (Three, GLB), geography (D3, polígonos, índic
 
 ## Verificación CI 2026-12-01
 Ejecución exitosa https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46717893582 sobre 4516aab. 5 tests unitarios, tsc, Vite, 1 prueba E2E Chromium forzando WebGL2 por SwiftShader (no hardware), auditoría npm de producción: 0 vulnerabilidades reportadas. Datos históricos y GEM simulados en la prueba de navegador; el acceso real a los proveedores no se verificó. Se conserva el lockfile exacto obtenido de esa ejecución.
+
+## Current module boundaries
+- economy/state, construction/state, transport/state, industry/state: typed state contracts only, no economic or construction mechanics. simulation/state composes these and player progression. Coordinate selection is geographic lon/lat and camera view is projected world coordinates; save schema and catalog version are validated. The catalog version labels the current source configuration, not immutable remote snapshots (pinning real data versions remains required).
+- saves/repository is platform-neutral; saves/local is the browser storage adapter. database/supabase provides optional publishable-key CloudSaves adapter; UI uses local storage today. SQL draft includes owned save/profile rows and versioned read-only country/field catalogs. Companies/installations/transactions/progression are serialized in save JSONB, not independent mutable cloud entities.
+- GPU fill batches preserve overlap precedence via depth; oil outlines remain black and wide in screen space. Label ordering cached by historical snapshot. Geospatial rings are grouped by containment; test coverage includes holes and territory ownership. 
+- See docs/VALIDATION.md for latest CI and live-source results. The actual dependency lockfile is committed, with npm ci verified. RLS tested in disposable PostgreSQL 16, not hosted Supabase. 
