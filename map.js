@@ -24,7 +24,7 @@ try{
   if(g.type==="MultiPolygon")return {...f,geometry:{...g,coordinates:g.coordinates.map(orient)}};
   return f;
  }
- const name=f=>f.properties?.NAME||f.properties?.name||"Territorio";
+ const name=f=>f.properties?.name||f.properties?.Name||f.properties?.NAME||"Territorio";
  const palette=["#d9d9b6","#d9cdb5","#d4d9bd","#c9d6c3","#ded7bd","#e0cebc","#cbd8cf","#d9d1c5"];
  function fill(f){if(f.id==="010"||name(f)==="Antarctica")return "#e5e9e9";let h=0;for(const c of (f.properties?.SUBJECTO||name(f)))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
  function tint(f){const c=String(f.properties?.featurecla||f.properties?.FEATURECLA||"").toLowerCase();
@@ -36,7 +36,7 @@ try{
  }
  const records=(features,color,labels=false)=>features.map(f=>record(f,color(f),labels)).filter(Boolean);
  let countries=[],regions=[],physical=[],states=[],land=null,national=null,stateLines=null,chosen=null,chosenState=false;
- let countryLabels=[],stateLabels=[],historical=false;
+ let countryLabels=[],stateLabels=[],historical=true;
  let width=1,height=1,dpr=1,base=1,t=d3.zoomIdentity,moving=false,ready=false,raf=0,dirty=true;
  let cacheBase=null,cacheDetail=null,cacheScale=1,cacheDirty=true,cacheTimer=0;
  let frames=0,lastFPS=0,lastHUD=0,lastPaint=0;
@@ -176,15 +176,15 @@ try{
   $("yearSlider").value=gameDate.slice(0,4);$("dateInput").value=gameDate;
   $("prevYear").disabled=gameDate<=HST.MIN;
   $("nextYear").disabled=gameDate>=HST.MAX;
-  $("play").disabled=gameDate>=HST.MAX&&timer===null;
+  $("play").disabled=!period||(gameDate>=HST.MAX&&timer===null);
  }
  function notify(changed){window.dispatchEvent(new CustomEvent("crudo:year",{detail:{year:+gameDate.slice(0,4),date:gameDate,borderDate:period,bordersChanged:changed}}));}
  function applyDate(value){
   gameDate=HST.iso(value);controls();notify(false);syncBorders();return true;
  }
  function describe(){
-  if(!period)return loadingHistory?"Descargando historia · mapa moderno provisional":"Historia no disponible · mapa moderno provisional";
-  return timeline?.approximate?"Mapa histórico aproximado de "+period.slice(0,4):"Último cambio: "+period.split("-").reverse().join("/");
+  if(!period)return loadingHistory?"Descargando fronteras históricas":"Fronteras históricas aún no disponibles";
+  return timeline?.approximate?"Mapa histórico de "+period.slice(0,4)+" (reconstrucción)":"Último cambio: "+period.split("-").reverse().join("/");
  }
  async function syncBorders(){
   if(!timeline)return;
@@ -207,27 +207,28 @@ try{
    countries=rec;countryLabels=sortedLabels(countries,8);
    historical=true;national=null;chosen=null;chosenState=false;
    $("selection").textContent="Selecciona un territorio histórico";
-   period=p;pendingPeriod=null;
+   period=p;pendingPeriod=null;$("retryHistory").hidden=true;controls();
    if(cacheBase){cacheBase.width=0;cacheBase.height=0;cacheBase=null;}
    if(cacheDetail){cacheDetail.width=0;cacheDetail.height=0;cacheDetail=null;}
    queueCache();schedule();$("borderYear").textContent=describe();notify(true);
+   const upcoming=timeline.next(p);if(upcoming)timeline.at(upcoming).catch(()=>{});
   }catch(err){
    if(id!==renderRequest)return;
    pendingPeriod=null;stop();controls();
-   $("borderYear").textContent="Error de mapa "+p+" · "+(period?"se muestra "+period:"mapa moderno provisional");
+   $("borderYear").textContent="Error de mapa "+p+" · "+(period?"se muestra "+period:"sin fronteras históricas");
    $("retryHistory").hidden=false;console.warn("CRUDO borders",err);
   }
  }
  function tick(){
   if(gameDate>=HST.MAX){stop();controls();return;}
   // Once a historical source is ready, do not skip a transition while its map loads.
-  if(timeline&&pendingPeriod!==null)return;
+  if(!timeline||pendingPeriod!==null||period===null)return;
   const proposed=HST.shift(gameDate,Number($("speed").value)),change=timeline?.next(gameDate);
   applyDate(change&&change<=proposed?change:proposed);
  }
  function play(){
   if(timer!==null){stop();controls();return;}
-  if(gameDate>=HST.MAX)return;
+  if(!period||gameDate>=HST.MAX)return;
   $("play").textContent="Pausa";timer=setInterval(tick,250);
  }
  async function loadHistory(){
@@ -235,11 +236,10 @@ try{
   loadingHistory=true;$("retryHistory").hidden=true;
   $("borderYear").textContent="Cargando historia · calendario disponible";
   try{
-   try{timeline=await HST.init(n=>{$("borderYear").textContent="Historia: "+n+" registros cargados…";});}
-   catch(e){console.warn("CShapes",e);$("borderYear").textContent="CShapes no disponible · buscando mapas alternativos";timeline=await HST.fallback();}
+   timeline=await HST.init();
    period=null;pendingPeriod=null;renderRequest++;compiled=new WeakMap();syncBorders();
   }catch(err){
-   $("borderYear").textContent="Historia no disponible · calendario activo; mapa provisional";
+   $("borderYear").textContent="Historia no disponible · reintentar";
    $("retryHistory").hidden=false;console.warn("CRUDO history",err);
   }finally{loadingHistory=false;}
  }
@@ -251,33 +251,28 @@ try{
   $("yearSlider").oninput=()=>{stop();applyDate($("yearSlider").value+"-01-01");};
   $("dateInput").onchange=()=>{stop();if($("dateInput").value)applyDate($("dateInput").value);};
   $("retryHistory").onclick=()=>{if(timeline){$("retryHistory").hidden=true;syncBorders();}else loadHistory();};
-  $("historyFile").onchange=async e=>{
-   const file=e.target.files[0];if(!file)return;
-   try{const d=JSON.parse(await file.text());timeline=HST.build(d.features);period=null;pendingPeriod=null;renderRequest++;compiled=new WeakMap();syncBorders();$("retryHistory").hidden=true;}
-   catch(err){$("borderYear").textContent="Archivo histórico inválido: "+err.message;}
-  };
   window.CrudoCalendar={setYear:y=>applyDate(+y),setDate:applyDate,getYear:()=>+gameDate.slice(0,4),getDate:()=>gameDate,getBorderDate:()=>period,pause:stop};
   controls();loadHistory();
  }
  function sortedLabels(list,min){return list.filter(a=>a.n!=="Antarctica"&&a.area>=min&&a.center&&Number.isFinite(a.center[0])).sort((a,b)=>b.area-a.area);}
  // Fetch optional layers concurrently; the national map is usable first.
- const optional=Promise.allSettled([get(urls.states),get(urls.regions),get(urls.physical)]);
+ const optional=Promise.allSettled([Promise.resolve(null),Promise.resolve(null),get(urls.physical)]);
  const data=await get(urls.world);
- countries=records(topojson.feature(data,data.objects.countries).features.map(fix),fill,true);
+ countries=[]; // Do not display modern political borders in the 1859 game.
  countryLabels=sortedLabels(countries,8);
  land=record(topojson.feature(data,data.objects.land),null);
- national=record(topojson.mesh(data,data.objects.countries,(a,b)=>a!==b),null);
+ national=null;
  ready=true;rebuild();schedule();initCalendar();
- $("status").textContent="Países listos · cargando regiones y colores…";
+ $("status").textContent="Base geográfica lista · cargando colores…";
  const [us,regional,geo]=await optional;
  let missing=[];
  if(geo.status==="fulfilled")physical=records(geo.value.features.map(fix).filter(f=>tint(f)),tint);else missing.push("colores físicos");
- if(regional.status==="fulfilled")regions=records(regional.value.features.filter(f=>!["USA","United States of America","United States"].includes(f.properties?.adm0_a3)&&!["United States of America","United States"].includes(f.properties?.admin)),()=>null);else missing.push("fronteras regionales");
- if(us.status==="fulfilled"){
+ if(regional.status==="fulfilled"&&regional.value)regions=records(regional.value.features.filter(f=>!["USA","United States of America","United States"].includes(f.properties?.adm0_a3)&&!["United States of America","United States"].includes(f.properties?.admin)),()=>null);else if(regional.status==="rejected")missing.push("fronteras regionales");
+ if(us.status==="fulfilled"&&us.value){
   const u=us.value;
   states=records(topojson.feature(u,u.objects.states).features.map(fix),()=>null,true);stateLabels=sortedLabels(states,2);
   stateLines=record(topojson.mesh(u,u.objects.states,(a,b)=>a!==b),null);
- }else missing.push("estados de EE. UU.");
+ }else if(us.status==="rejected")missing.push("estados de EE. UU.");
  queueCache();schedule();
  $("status").textContent=missing.length?"Mapa listo · no disponible: "+missing.join(", "):"Mapa listo · Canvas 2D";
 }catch(e){console.error(e);fail(e);}

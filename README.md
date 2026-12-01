@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.4
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.5
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -26,14 +26,12 @@ https://github.com/topojson/us-atlas
 
 Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendientes de comprobación en navegador.
 
-## Calendario histórico v0.1.3
-- Sustituye las diez instantáneas por intervalos diarios de validez de CShapes 2.0 (1886–2019); juego 1900–2019.
-- Fuente: Schvitz, Rüegger, Girardin, Cederman, Weidmann y Gleditsch (2022), Mapping the International System, 1886–2019, https://doi.org/10.1177/00220027211013563 . Datos CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/ . Solo prototipo no comercial; para vender el juego será necesario permiso o fuente alternativa. No representa todos los frentes militares ni disputas.
-- El navegador intenta cargar data/cshapes.geojson (opcional, no incluido) o la colección OGC API pública https://demo.ldproxy.net/cshapes/collections/boundary/items . La colección documenta intervalos gwsdate/gwedate. Se verifica paginación y se indexan inicios y fin + 1 día. No se inventan transiciones. Si no responde, se conserva mapa moderno claramente indicado y se permite reintentar.
-- La fecha puede elegirse al día; el reloj atraviesa cada transición incluso a velocidad rápida. Solo se recalcula el mapa cuando cambia el conjunto de fronteras; se reutilizan geometrías Path2D por registro. No se descargan mapas cada año.
-- Se siguen ocultando las divisiones administrativas modernas en la vista histórica.
-- API CrudoCalendar.setDate(fecha ISO), setYear(año), getDate(), getYear(), getBorderDate(), pause(); evento crudo:year con date, year, borderDate y bordersChanged.
-- Pruebas unitarias sintéticas: transición 02/10–03/10, búsqueda de período y año bisiesto. No se pudo comprobar respuesta GeoJSON/CORS ni ejecución del navegador en el entorno de desarrollo.
 
-## Corrección v0.1.4
-El calendario funciona independientemente de las descargas. Se intenta CShapes local, GeoJSON oficial de ETH y API OGC, en ese orden. Si fallan, se intenta un catálogo de mapas históricos aproximados de Historical Basemaps (GPL-3.0). La interfaz distingue mapas exactos según CShapes, aproximados por año y el mapa moderno provisional. No se inventan fronteras. Se admite importar manualmente el GeoJSON oficial desde https://icr.ethz.ch/data/cshapes/CShapes-2.0.geojson. El reloj espera las transiciones solo cuando una fuente histórica ya está activa. Pendiente verificar CORS y renderizado real. No se incluye el dataset en el repositorio.
+## CRUDO v0.1.5 — Inicio 1859
+- Inicio mundial: 1 de enero de 1859. Fin del calendario: 31 de diciembre de 2024 (último año de la fuente).
+- 74 mapas históricos disponibles, años: 1859, 1860, 1861, 1862, 1863, 1864, 1865, 1866, 1868, 1870, 1871, 1873, 1877, 1880, 1885, 1890, 1895, 1898, 1900, 1905, 1908, 1911, 1912, 1913, 1914, 1915, 1916, 1917, 1918, 1919, 1920, 1922, 1924, 1926, 1927, 1928, 1929, 1930, 1932, 1936, 1938, 1939, 1940, 1941, 1942, 1943, 1944, 1945, 1946, 1947, 1948, 1949, 1950, 1953, 1956, 1958, 1960, 1961, 1963, 1967, 1969, 1973, 1976, 1979, 1983, 1987, 1990, 1991, 1992, 1996, 2000, 2006, 2014, 2024. La fuente registra 713 polígonos (todos los tipos) en 1859; CRUDO muestra únicamente los de tipo POLITY. Entre años disponibles se conserva el último mapa, no se afirma exactitud diaria.
+- Fuente: Bennett et al. (2025), Cliopatria, Scientific Data, https://doi.org/10.1038/s41597-025-04516-9 ; versión alineada 1.2 de GIS Center, UC Merced Library (2026), https://github.com/ucmerced-giscenter/cliopatria . CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Geometría simplificada para el juego. Catálogo comprobado con data/manifest.json del proveedor.
+- Consultas anónimas por año al servicio ArcGIS documentado por el proveedor; paginación de 200 registros y validación de IDs, año y recuento. Caché de tres años y precarga del siguiente. Archivos locales opcionales data/cliopatria/{year}.geojson con todos los registros del año. No hay mapas locales incluidos.
+- La base física moderna se usa sin fronteras modernas; las áreas sin entidad registrada quedan neutras. No se incluyen estados actuales de EE. UU. como fronteras históricas. Las fuentes pueden omitir o aproximar territorios.
+- El calendario espera el primer mapa y las transiciones descargadas; si falla, muestra error y permite reintentar. No se simulan cambios ficticios.
+- Pruebas de sintaxis y lógica de calendario superadas. Pendiente comprobar respuesta real del servicio y renderizado en navegador.
