@@ -1,4 +1,5 @@
-// Original, deterministic synthetic landscape in metres. No external elevation data.
+import {realMap} from "./real-map.js";
+// Synthetic fallback; geographic terrain when the real map is available.
 export const HALF=3072, GRID=4, TILE=512;
 const SEED=0x43525544;
 const N=HALF*2/GRID+1;
@@ -39,6 +40,7 @@ function rawHeight(x:number,z:number){
  return mountains+foothills-ravines+valleyDetail;
 }
 export function vertexHeight(x:number,z:number):number{
+ if(realMap.height)return realMap.height(x,z);
  if(x>=-HALF&&x<=HALF&&z>=-HALF&&z<=HALF&&x%GRID===0&&z%GRID===0){
   const i=(z+HALF)/GRID*N+(x+HALF)/GRID;
   if(Number.isNaN(cache[i]))cache[i]=rawHeight(x,z);
@@ -48,8 +50,9 @@ export function vertexHeight(x:number,z:number):number{
 }
 export function heightAt(x:number,z:number):number{
  const cx=Math.max(-HALF,Math.min(HALF,x)),cz=Math.max(-HALF,Math.min(HALF,z));
- const i=Math.min(HALF-GRID,Math.floor(cx/GRID)*GRID),j=Math.min(HALF-GRID,Math.floor(cz/GRID)*GRID);
- const u=(cx-i)/GRID,v=(cz-j)/GRID,a=vertexHeight(i,j),b=vertexHeight(i+GRID,j),c=vertexHeight(i,j+GRID),d=vertexHeight(i+GRID,j+GRID);
+ const step=realMap.height?8:GRID;
+ const i=Math.min(HALF-step,Math.floor(cx/step)*step),j=Math.min(HALF-step,Math.floor(cz/step)*step);
+ const u=(cx-i)/step,v=(cz-j)/step,a=vertexHeight(i,j),b=vertexHeight(i+step,j),c=vertexHeight(i,j+step),d=vertexHeight(i+step,j+step);
  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 export function surface(x:number,z:number){
