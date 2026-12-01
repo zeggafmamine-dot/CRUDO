@@ -1,11 +1,13 @@
-// Oil Creek, Pennsylvania. Fixed geographic extent and source attribution.
-const LAT=41.59,LON=-79.68,HALF=3072,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
-const rad=LAT*Math.PI/180,scale=1/Math.cos(rad),cx=R*LON*Math.PI/180,cy=R*Math.log(Math.tan(Math.PI/4+rad/2)),edge=HALF*scale;
-const left=cx-edge,right=cx+edge,top=cy+edge,bottom=cy-edge;
+// Two fixed geographic extents. Only numerical elevations, never aerial imagery.
+const HALF=3072,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
+export const SANDBOX_MAPS={
+ oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Small Rock Grass"},
+ permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Desert Cracked Soil"}
+};
 const px=x=>(x/W+.5)*N,py=y=>(.5-y/W)*N;
-const ATTR="Oil Creek, Pensilvania · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles";
-export const realMap={height:null,attribution:ATTR};
-let pending=null;
+const attribution=id=>SANDBOX_MAPS[id].title+" · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles";
+export const realMap={id:"oilcreek",height:null,attribution:attribution("oilcreek")};
+const loaded=new Map(),pending=new Map();
 function image(url){
  return new Promise((resolve,reject)=>{
   const img=new Image();img.crossOrigin="anonymous";
@@ -14,10 +16,12 @@ function image(url){
  });
 }
 function canvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const ctx=c.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Canvas 2D no disponible");return ctx;}
-async function getElevation(){
+async function getElevation(id){
+ const {lat,lon}=SANDBOX_MAPS[id],rad=lat*Math.PI/180,scale=1/Math.cos(rad),cx=R*lon*Math.PI/180,cy=R*Math.log(Math.tan(Math.PI/4+rad/2)),edge=HALF*scale;
+ const left=cx-edge,right=cx+edge,top=cy+edge,bottom=cy-edge;
  const x0=Math.floor((px(left)-1)/256),x1=Math.floor((px(right)+1)/256),y0=Math.floor((py(top)-1)/256),y1=Math.floor((py(bottom)+1)/256);
  const width=(x1-x0+1)*256,height=(y1-y0+1)*256,ctx=canvas(width,height);
- let local=null;try{local=await image(new URL("maps/oilcreek/elevation.png",document.baseURI).href);}catch{}
+ let local=null;try{local=await image(new URL("maps/"+id+"/elevation.png",document.baseURI).href);}catch{}
  if(local&&local.width===width&&local.height===height)ctx.drawImage(local,0,0);
  else{
  const jobs=[];
@@ -34,9 +38,14 @@ async function getElevation(){
  const origin=sample(0,0);
  return (x,z)=>sample(Math.max(-HALF,Math.min(HALF,x)),Math.max(-HALF,Math.min(HALF,z)))-origin;
 }
-export function loadRealMap(){
- if(realMap.height)return Promise.resolve(realMap);
- if(pending)return pending;
- pending=getElevation().then(height=>{realMap.height=height;return realMap;},()=>{realMap.height=null;return realMap;}).finally(()=>{pending=null;});
- return pending;
+export async function loadRealMap(id="oilcreek",signal){
+ if(!Object.hasOwn(SANDBOX_MAPS,id))throw Error("Mapa desconocido");
+ if(!loaded.has(id)&&!pending.has(id)){
+  const request=getElevation(id).then(height=>{loaded.set(id,height);return height;},()=>null).finally(()=>pending.delete(id));
+  pending.set(id,request);
+ }
+ const height=loaded.get(id)??await pending.get(id);
+ if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");
+ realMap.id=id;realMap.height=height??null;realMap.attribution=attribution(id);
+ return realMap;
 }

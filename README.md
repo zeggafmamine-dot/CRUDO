@@ -43,3 +43,6 @@ Validación: https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46723680363.
 Mapa 6144×6144 m (37,75 km²), 144 regiones de 512 m, resolución visual y cuadrícula visible fijas de 8 m, sin LOD dinámico ni reconstrucción de geometría al acercar, alejar o desplazar la cámara. Se conserva la cuadrícula lógica y función de altura de 4 m para cimientos y tuberías; el clic de construcción conserva el raycast preciso. Render bajo demanda cuando la cámara o escena cambia y descarte de regiones por frustum. El rendimiento en hardware real requiere revisión visual. Modo histórico intacto.
 
 Validación: https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46724973448. Vista previa tras CI correcto: https://zeggafmamine-dot.github.io/CRUDO/preview/v0.3.0-large/ .
+
+### Selector de mapas 3D
+Modo desarrollo 3D → Oil Creek (Pensilvania) o McCamey (Texas). Ambos 6144 × 6144 m, elevación geográfica USGS/Mapzen, materiales 3DTexel CC0 y colores procedurales, sin imágenes aéreas. Las instalaciones de cada mapa se conservan de forma independiente durante la sesión. Si falla el DEM se muestra terreno sintético identificado; si falla la textura se mantiene detalle procedural. Véase docs/ASSETS.md.

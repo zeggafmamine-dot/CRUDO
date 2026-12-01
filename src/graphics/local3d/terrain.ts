@@ -28,14 +28,18 @@ function groundTexture(onReady:()=>void){
   }catch{return false;}
  };
  const load=(url:string,fallback?:()=>void)=>{if(disposed)return;const img=new Image();img.crossOrigin="anonymous";img.onload=()=>{if(!apply(img)&&!disposed)fallback?.();};img.onerror=()=>{if(!disposed)fallback?.();};img.src=url;};
- load(new URL("textures/3dtexel/grass-rocky-ground.webp",document.baseURI).href,()=>load(groundPreview));
+ const desert=realMap.id==="permian";
+ const file=desert?"desert-cracked-soil.webp":"grass-rocky-ground.webp";
+ const preview=desert?"https://3dtexel.com/wp-content/uploads/2025/02/Desert_Cracked_Soil_1K_BaseColor.webp":groundPreview;
+ load(new URL("textures/3dtexel/"+file,document.baseURI).href,()=>load(preview));
  return t;
 }
 // Fixed visual resolution: geometry is created once, never changed by zoom or pan.
 export const TERRAIN_STEP=8;
 export function createTerrain(onReady:()=>void=()=>{}){
  const group=new THREE.Group(),grid=new THREE.Group(),tiles:THREE.Mesh[]=[];
- const green=new THREE.Color("#47683c"),meadow=new THREE.Color("#839658"),dry=new THREE.Color("#a6a073"),earth=new THREE.Color("#947c60"),rock=new THREE.Color("#777a73"),peak=new THREE.Color("#b5b4aa");
+ const desert=realMap.id==="permian";
+ const green=new THREE.Color(desert?"#b69b6b":"#47683c"),meadow=new THREE.Color(desert?"#d1b785":"#839658"),dry=new THREE.Color(desert?"#c6aa78":"#a6a073"),earth=new THREE.Color(desert?"#a77b51":"#947c60"),rock=new THREE.Color(desert?"#927d66":"#777a73"),peak=new THREE.Color(desert?"#ccb69a":"#b5b4aa");
  const color=new THREE.Color(),normal=new THREE.Vector3();
  const texture=groundTexture(onReady);
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,map:texture});

@@ -1,2 +1,4 @@
-export const realMap: {height: ((x:number,z:number)=>number)|null;attribution:string};
-export function loadRealMap():Promise<typeof realMap>;
+export type SandboxMapId="oilcreek"|"permian";
+export const SANDBOX_MAPS:Record<SandboxMapId,{title:string;lat:number;lon:number;material:string}>;
+export const realMap:{id:SandboxMapId;height:((x:number,z:number)=>number)|null;attribution:string};
+export function loadRealMap(id?:SandboxMapId,signal?:AbortSignal):Promise<typeof realMap>;

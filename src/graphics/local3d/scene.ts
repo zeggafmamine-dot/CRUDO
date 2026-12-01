@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import {loadRealMap,realMap} from "../../construction/real-map.js";
+import {loadRealMap,realMap,SANDBOX_MAPS,type SandboxMapId} from "../../construction/real-map.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,type Point,type Entity,type Tool} from "../../construction/sandbox.ts";
 import {model,disposeObject} from "./models.ts";
@@ -38,14 +38,14 @@ export class IndustrialSandbox {
   this.controls.update();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
-  canvas.title=realMap.height?realMap.attribution:"Terreno sintético de respaldo: datos reales no disponibles";
-  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=(realMap.height?realMap.attribution:canvas.title)+" · Material de terreno: 3DTexel CC0 / color procedural";
+  canvas.title=realMap.height?realMap.attribution:SANDBOX_MAPS[realMap.id].title+" · Terreno sintético de respaldo: datos reales no disponibles";
+  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=(realMap.height?realMap.attribution:canvas.title)+" · Material: "+SANDBOX_MAPS[realMap.id].material+" (3DTexel CC0) / color procedural";
   credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
   this.loop();this.report("Selecciona una herramienta y haz clic en el terreno.");
  }
- static async create(canvas:HTMLCanvasElement,entities:Entity[],changed:(entities:Entity[],message:string)=>void){
+ static async create(canvas:HTMLCanvasElement,entities:Entity[],changed:(entities:Entity[],message:string)=>void,mapId:SandboxMapId="oilcreek",signal?:AbortSignal){
   const renderer=new THREE.WebGPURenderer({canvas,antialias:true,alpha:false,forceWebGL:new URLSearchParams(location.search).get("gpu")==="webgl"});
-  try{await Promise.all([renderer.init(),loadRealMap()]);return new IndustrialSandbox(canvas,renderer,entities,changed);}
+  try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities,changed);}
   catch(e){renderer.dispose();throw e;}
  }
  private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
