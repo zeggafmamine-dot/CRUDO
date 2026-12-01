@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.8
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.9
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -48,3 +48,9 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - Asignación por coordenadas proyectadas y punto dentro de polígonos (no por país moderno de GEM). Índice espacial, caché de asignaciones por mapa y catálogo, recálculo cuando cambia el año o las fronteras. En solapamientos se usa el territorio superior en el orden de dibujo. Al cambiar las fronteras se conserva la posición geográfica seleccionada, si sigue dentro de un territorio.
 - La lista del territorio muestra solamente descubrimientos conocidos hasta ese año, con fecha de descubrimiento y producción ya iniciada si se conocen. Los datos no fechados se excluyen. No se muestran fechas futuras ni el estado contemporáneo de GEM en años antiguos. Los campos marítimos sin polígono político y los puntos fuera de polígonos quedan sin asignar; se muestra su número, sin inventar soberanía marítima histórica. La asignación depende de la precisión de las fuentes y puede contener errores cerca de fronteras.
 - Se mantiene la caché gráfica original, con las fronteras petrolíferas como una capa vectorial separada (no se recalcula la asignación al mover la cámara). No se altera el calendario ni se añade producción simulada.
+
+## v0.1.9 — Cobertura de países petroleros
+- Incluye localmente 619 registros de campos gigantes con petróleo (55 denominaciones geográficas, incluidos registros compartidos), extraídos de la fuente de Cust, Mihalyi y Rivera-Ballesteros (https://jamescust.com/data/ ; https://github.com/alexis-ribal/giant-oil-and-gas-field-discoveries/blob/master/giant_fields_2018.csv, blob 513e95f200aba0f755682cb0afa9c8e723fb318c). Campos de gas exclusivos excluidos. Solo datos factuales: nombre, coordenadas aproximadas, año, país y localización. Se mantienen los 31 registros originales y se complementan con GEM si responde. Posibles duplicados de nombres alternativos.
+- Añade localmente 102 códigos nacionales con primera observación anual positiva de producción petrolífera en la serie histórica 1900–2024 de OWID (Energy Institute, Etemad & Luciani y EIA), https://ourworldindata.org/grapher/oil-production-by-country ; instantánea CSV pública de https://github.com/eamironenko/World-Oil-Production-PowerBI, blob 5dd56be5006f606fe030a1674588b9bff83bcc52. No se copian volúmenes; primera observación positiva no equivale a fecha real de primer descubrimiento o inicio de producción. La definición de petróleo de la serie incluye otros líquidos según la fuente. El conjunto no asegura exhaustividad universal. 
+- Una frontera se engrosa si hay descubrimiento de campo o evidencia nacional de producción ya registrada. No se inventan zonas si solo hay evidencia nacional. La asignación geográfica histórica mantiene prioridad; cuando no hay polígono en el punto, se usa el país documentado solo si coincide de forma única con una entidad histórica presente. Los campos marítimos sin coincidencia y las entidades sin correspondencia quedan sin asignar. Se etiqueta la atribución por país, no una delimitación marítima precisa. No se asigna a un país moderno inexistente en la época.
+- Catálogos locales independientes de GEM; no hay puntos visibles. Se conserva el calendario de 1866, el zoom y el rendimiento. Pruebas de sintaxis y recuentos realizadas; ejecución y cobertura visual aún sin verificar.

@@ -85,9 +85,9 @@ try{
   const s=base*t.k;
   return [[Math.max(0,-t.x/s),Math.max(0,-t.y/s)],[Math.min(W,(width-t.x)/s),Math.min(H,(height-t.y)/s)]];
  }
- const OIL=window.CrudoOil;
+ const OIL=window.CrudoOil,COVER=window.CrudoCoverage;
  let oilRows=[],oilYear=null,oilLoading=false,oilLoaded=false;
- let territoryGroups=new Map(),territoryGrid=new Map(),ownerCache=new Map(),recordKeys=new Map();
+ let territoryGroups=new Map(),territoryGrid=new Map(),ownerCache=new Map(),recordKeys=new Map(),countryTerritories=new Map(),oilEvidence=new Map();
  let selectedKey=null,selectedPoint=null,oilPanelOpen=false,oilByTerritory=new Map();
  const CELL=40;
  function territoryKey(a,i){
@@ -95,7 +95,7 @@ try{
   return !n||n==="Territorio sin nombre"?"unnamed:"+i:"name:"+n;
  }
  function indexTerritories(){
-  territoryGroups=new Map();territoryGrid=new Map();ownerCache=new Map();recordKeys=new Map();
+  territoryGroups=new Map();territoryGrid=new Map();ownerCache=new Map();recordKeys=new Map();countryTerritories=new Map();
   countries.forEach((a,i)=>{
    const key=territoryKey(a,i);
    recordKeys.set(a,key);
@@ -111,6 +111,7 @@ try{
     }
    }
   });
+  for(const g of territoryGroups.values()){const code=COVER.code(g.name);if(!code)continue;if(!countryTerritories.has(code))countryTerritories.set(code,[]);countryTerritories.get(code).push(g.key);}
   // Keep the selected geographic location, even when its political owner changes.
   if(selectedPoint){const rec=territoryAt(selectedPoint[0],selectedPoint[1]);chosen=rec;selectedKey=rec?recordKeys.get(rec):null;}
   else if(selectedKey&&territoryGroups.has(selectedKey))chosen=territoryGroups.get(selectedKey).parts[0];
@@ -125,7 +126,10 @@ try{
  function owner(a){
   if(ownerCache.has(a.id))return ownerCache.get(a.id);
   const rec=territoryAt(a.xy[0],a.xy[1]);
-  const key=rec?recordKeys.get(rec):null;
+  let key=rec?recordKeys.get(rec):null;
+  const code=COVER.code(a.country),matches=code?countryTerritories.get(code):null;
+  // Offshore / out-of-polygon sites use the documented country only if a unique matching polity exists in this snapshot.
+  if(!key&&matches?.length===1){key=matches[0];a.assignment="country";}else a.assignment="geometry";
   ownerCache.set(a.id,key);return key;
  }
  function refreshOil(force=false){
@@ -135,7 +139,7 @@ try{
   }
   const y=Number(gameDate.slice(0,4));
   if(!force&&oilYear===y)return;
-  oilYear=y;oilByTerritory=new Map();let known=0,unassigned=0;
+  oilYear=y;oilByTerritory=new Map();oilEvidence=new Map();let known=0,unassigned=0;
   for(const a of oilRows){
    const state=OIL.phase(a,y,false);if(!state)continue;
    known++;
@@ -145,19 +149,26 @@ try{
    if(!list){list=[];oilByTerritory.set(key,list);}
    list.push({a,state});
   }
+  for(const [code,country,first] of COVER.national){
+   if(first>y)continue;
+   const keys=countryTerritories.get(code);if(!keys||keys.length!==1)continue;
+   const key=keys[0];
+   oilEvidence.set(key,{country,first});
+   if(!oilByTerritory.has(key))oilByTerritory.set(key,[]);
+  }
   $("oilCount").textContent=oilByTerritory.size+" territorios · "+(known-unassigned)+" zonas asignadas";
   $("oilUnassigned").textContent=unassigned?unassigned+" sin frontera asignable":"";
   if(oilPanelOpen)showTerritoryOil();
   schedule();
  }
- function setOilRows(rows){oilRows=rows.map(a=>({...a,xy:projection([a.lon,a.lat])}));ownerCache.clear();refreshOil(true);}
+ function setOilRows(rows){oilRows=COVER.merge(rows).map(a=>({...a,xy:projection([a.lon,a.lat])}));ownerCache.clear();refreshOil(true);}
  async function loadOil(){
   if(oilLoading)return;
   oilLoading=true;$("oilRetry").hidden=true;$("oilStatus").textContent="Descargando catálogo GEM…";
   try{
    await OIL.load((rows,ok,total)=>{
     setOilRows(rows);oilLoaded=ok===total;
-    $("oilStatus").textContent=ok===total?"GEM · catálogo cargado":ok?"GEM parcial · "+ok+"/"+total+" fuentes":"Solo referencias históricas locales";
+    $("oilStatus").textContent=ok===total?"GEM + catálogo histórico":ok?"GEM parcial + catálogo histórico":"Catálogo histórico local · 619 campos gigantes";
     $("oilRetry").hidden=oilLoaded;
    });
   }catch(err){$("oilStatus").textContent="Catálogo externo no disponible";$("oilRetry").hidden=false;}
@@ -190,9 +201,10 @@ try{
   const y=Number(gameDate.slice(0,4)),items=oilByTerritory.get(selectedKey)||[];
   $("oilName").textContent=group.name;
   $("oilSummary").textContent=items.length+" zonas conocidas hasta "+y;
+  const ev=oilEvidence.get(selectedKey);$("oilEvidence").hidden=!ev;$("oilEvidence").textContent=ev?"Producción nacional documentada al menos desde "+ev.first+" (serie histórica; no equivale a la fecha del primer descubrimiento).":"";
   const list=$("oilList");list.replaceChildren();
   if(!items.length){
-   const p=document.createElement("p");p.textContent="No hay descubrimientos documentados en el catálogo para este territorio y esta fecha.";list.append(p);
+   const p=document.createElement("p");p.textContent=ev?"Hay producción documentada, pero el catálogo todavía no identifica la zona concreta.":"No hay descubrimientos documentados en el catálogo para este territorio y esta fecha.";list.append(p);
   }else{
    const ordered=items.slice().sort((x,z)=>(x.a.discovery??x.a.start??x.a.early??9999)-(z.a.discovery??z.a.start??z.a.early??9999)||x.a.name.localeCompare(z.a.name));
    const fragment=document.createDocumentFragment();
@@ -201,7 +213,7 @@ try{
     title.textContent=a.name;
     const discovered=a.discovery!=null&&a.discovery<=y?a.discovery:a.early!=null&&a.early<=y?"anterior a la partida":"sin fecha exacta";
     const production=a.start!=null&&a.start<=y?" · Producción desde "+a.start:"";
-    meta.textContent="Descubrimiento: "+discovered+production;
+    meta.textContent="Descubrimiento: "+discovered+production+(a.assignment==="country"?" · asignado por país de la fuente":"");
     source.textContent=a.source;source.href=a.url;source.target="_blank";source.rel="noopener noreferrer";
     row.append(title,meta,source);fragment.append(row);
    }
