@@ -49,3 +49,6 @@ Modo desarrollo 3D → Oil Creek (Pensilvania) o McCamey (Texas). Ambos 3072 × 
 
 ### Mapas reducidos
 Ambos mapas conservan sus centros, altura y materiales; se reduce el ancho y largo al 50% (3.072 × 3.072 m, 9,44 km²), con 36 regiones de 512 m en vez de 144. Resolución visual fija de 8 m y construcción de 4 m. Cámara general adaptada a la nueva extensión.
+
+### Zoom suave del laboratorio 3D
+La rueda modifica una distancia objetivo logarítmica; la cámara se aproxima gradualmente con velocidad limitada. Se evitan raycasts de construcción al arrastrar o durante el zoom y se limita el DPR a 1,5 en pantallas de alta densidad, sin variar resolución al acercar/alejar. No se modifican mapas ni escala de edificios. Rendimiento pendiente de medida en GPU real.

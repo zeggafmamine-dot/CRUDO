@@ -12,6 +12,17 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxMapMenu")).toBeVisible();await page.locator('[data-sandbox-map="oilcreek"]').click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
  await expect(page.locator(".sandbox-header")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
+ const canvas=page.locator("#sandboxCanvas");
+ const distance=async()=>Number(await canvas.getAttribute("data-camera-distance"));
+ await expect.poll(distance).toBeGreaterThan(0);
+ const initialDistance=await distance();
+ const zoomBox=await canvas.boundingBox();if(!zoomBox)throw Error("canvas absent");
+ await page.mouse.move(zoomBox.x+zoomBox.width*.5,zoomBox.y+zoomBox.height*.5);
+ await page.mouse.wheel(0,-120);
+ await expect.poll(distance).toBeLessThan(initialDistance*.90);
+ await page.mouse.wheel(0,120);
+ await expect.poll(distance).toBeGreaterThan(initialDistance*.97);
+ await page.locator("#sandboxResetCamera").click();
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","true");
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  const b=await page.locator("#sandboxCanvas").boundingBox();if(!b)throw Error("canvas absent");

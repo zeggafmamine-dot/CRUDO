@@ -19,3 +19,6 @@ Extent 3072 × 3072 m centered at 31.10° N, 102.21° W, using the same DEM sour
 The Desert Cracked Soil public albedo URL returned HTTP 404 in CI. McCamey therefore falls back to the already cached CC0 Small Rock Grass luminance detail with the desert palette, then procedural detail if necessary. The original cracked-soil material requires an accessible licensed file before it can be used.
 
 Both extents now use a shared 1536 m half-width (9.437184 km²). A legacy 6144 m DEM cache is cropped at the correct tile origin if available. Visual mesh spacing stays 8 m, and construction grid stays 4 m.
+
+## Camera zoom
+Wheel events are accumulated into a bounded logarithmic distance target, interpolated per animation frame with a velocity limit and a capped delta time. OrbitControls no longer handles wheel events directly; middle-button and touch controls retain native dolly. Construction hover raycasts are suspended during camera drag and wheel animation. The 8 m terrain mesh, mipmaps, and texture size are unchanged. Framebuffer pixel ratio is capped at 1.5 on high-DPI screens, fixed for camera movement. Numeric tests cover monotonic zoom and long frame stalls; browser checks cover both wheel directions.

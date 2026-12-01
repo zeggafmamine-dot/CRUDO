@@ -5,6 +5,7 @@ import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,type Point,type E
 import {model,disposeObject} from "./models.ts";
 import {createTerrain} from "./terrain.ts";
 import {heightAt,routePoints} from "../../construction/terrain.ts";
+import {MIN_DISTANCE,MAX_DISTANCE,wheelGoal,zoomStep} from "./zoom.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
@@ -21,6 +22,8 @@ export class IndustrialSandbox {
  private first:Point|null=null;
  private frame=0;private observer:ResizeObserver;private down:{x:number;y:number}|null=null;private disposed=false;
  private serial=0;private dirty=true;
+ private zoomGoal:number|null=null;private lastFrame=0;
+ private offset=new THREE.Vector3();
  readonly backend:string;
  private constructor(private canvas:HTMLCanvasElement,renderer:THREE.WebGPURenderer,entities:Entity[],private changed:(entities:Entity[],message:string)=>void){
   this.renderer=renderer;this.entities=entities.slice();this.serial=entities.length;
@@ -28,8 +31,10 @@ export class IndustrialSandbox {
   this.scene.background=new THREE.Color("#93a9b5");this.scene.fog=new THREE.Fog("#93a9b5",3250,7500);
   this.camera.position.set(150,160,180);
   this.controls=new OrbitControls(this.camera,canvas);this.controls.target.set(0,0,0);this.controls.enableDamping=true;this.controls.dampingFactor=.15;
-  this.controls.minDistance=18;this.controls.maxDistance=5400;this.controls.maxPolarAngle=Math.PI*.48;
+  this.controls.minDistance=MIN_DISTANCE;this.controls.maxDistance=MAX_DISTANCE;this.controls.zoomSpeed=.45;this.controls.maxPolarAngle=Math.PI*.48;
   this.controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
+  this.controls.addEventListener("change",this.onCameraChange);
+  canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.scene.add(new THREE.HemisphereLight("#e3edff","#727056",1.3));
   const sun=new THREE.DirectionalLight("#fff1d2",2.3);sun.position.set(-180,130,100);this.scene.add(sun);
@@ -41,24 +46,54 @@ export class IndustrialSandbox {
   canvas.title=realMap.height?realMap.attribution:SANDBOX_MAPS[realMap.id].title+" · Terreno sintético de respaldo: datos reales no disponibles";
   const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=(realMap.height?realMap.attribution:canvas.title)+" · Material: "+SANDBOX_MAPS[realMap.id].material+" (3DTexel CC0) / color procedural";
   credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
-  this.loop();this.report("Selecciona una herramienta y haz clic en el terreno.");
+  this.frame=requestAnimationFrame(this.loop);this.report("Selecciona una herramienta y haz clic en el terreno.");
  }
  static async create(canvas:HTMLCanvasElement,entities:Entity[],changed:(entities:Entity[],message:string)=>void,mapId:SandboxMapId="oilcreek",signal?:AbortSignal){
   const renderer=new THREE.WebGPURenderer({canvas,antialias:true,alpha:false,forceWebGL:new URLSearchParams(location.search).get("gpu")==="webgl"});
   try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities,changed);}
   catch(e){renderer.dispose();throw e;}
  }
- private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
- private loop=()=>{if(this.disposed)return;const moved=this.controls.update();const target=this.controls.target,x=Math.max(-HALF,Math.min(HALF,target.x)),z=Math.max(-HALF,Math.min(HALF,target.z));this.camera.position.x+=x-target.x;this.camera.position.z+=z-target.z;target.x=x;target.z=z;if(moved||this.dirty){this.renderer.render(this.scene,this.camera);this.dirty=false;}this.frame=requestAnimationFrame(this.loop);};
+ private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
+ private onCameraChange=()=>{this.dirty=true;};
+ private onWheel=(event:WheelEvent)=>{
+  event.preventDefault();event.stopImmediatePropagation();
+  this.zoomGoal=wheelGoal(this.zoomGoal??this.camera.position.distanceTo(this.controls.target),event.deltaY,event.deltaMode,this.canvas.clientHeight||1);
+  this.marker.visible=false;this.clearLine();this.dirty=true;
+ };
+ private loop=(now:number)=>{
+  if(this.disposed)return;
+  const dt=this.lastFrame?now-this.lastFrame:16.67;this.lastFrame=now;
+  const moved=this.controls.update();
+  const target=this.controls.target,x=Math.max(-HALF,Math.min(HALF,target.x)),z=Math.max(-HALF,Math.min(HALF,target.z));
+  const clamped=x!==target.x||z!==target.z;
+  this.camera.position.x+=x-target.x;this.camera.position.z+=z-target.z;target.x=x;target.z=z;
+  if(this.zoomGoal!==null){
+   this.offset.copy(this.camera.position).sub(target);
+   const distance=this.offset.length();
+   if(distance>0){
+    const next=zoomStep(distance,this.zoomGoal,dt);
+    this.camera.position.copy(target).addScaledVector(this.offset,next/distance);
+    this.dirty=true;
+    if(next===this.zoomGoal)this.zoomGoal=null;
+   }else this.zoomGoal=null;
+  }
+  if(moved||clamped||this.dirty){
+   this.camera.updateMatrixWorld(true);
+   this.renderer.render(this.scene,this.camera);this.dirty=false;
+   // Read-only diagnostic for browser regression tests and development.
+   this.canvas.dataset.cameraDistance=this.camera.position.distanceTo(target).toFixed(3);
+  }
+  this.frame=requestAnimationFrame(this.loop);
+ };
  private point(event:PointerEvent,exact=false):Point|null{
   const b=this.canvas.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((event.clientX-b.left)/b.width*2-1,-(event.clientY-b.top)/b.height*2+1),this.camera);
   const hit=this.ray.intersectObjects(this.terrain.tiles,false)[0];if(!hit)return null;let v=hit.point;
   if(exact){const mesh=this.terrain.refine(v.x,v.z);if(mesh){mesh.updateMatrixWorld(true);const precise=this.ray.intersectObject(mesh,false)[0];if(precise)v=precise.point;if(!this.terrain.tiles.includes(mesh))mesh.geometry.dispose();}}
   return {x:v.x,z:v.z};
  }
- private onDown=(e:PointerEvent)=>{this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
+ private onDown=(e:PointerEvent)=>{this.zoomGoal=null;this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
  private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;const p=this.point(e,true);if(p)this.place(p);this.dirty=true;};
- private onMove=(e:PointerEvent)=>{this.dirty=true;const p=this.point(e);if(!p||!inside(p)||this.tool==="navigate"||this.tool==="erase"){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?endpoint(this.entities,p):snap(p);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||canPipe(this.entities,this.first,q)):canPlace(this.entities,this.tool,q);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
+ private onMove=(e:PointerEvent)=>{if(e.buttons||this.zoomGoal!==null){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase")return;this.dirty=true;const p=this.point(e);if(!p||!inside(p)||this.tool==="navigate"||this.tool==="erase"){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?endpoint(this.entities,p):snap(p);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||canPipe(this.entities,this.first,q)):canPlace(this.entities,this.tool,q);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
  private onLeave=()=>{this.dirty=true;this.marker.visible=false;this.clearLine();};
  private clearLine(){if(this.line){this.scene.remove(this.line);disposeObject(this.line);this.line=null;}}
  setTool(tool:Tool){this.dirty=true;this.tool=tool;this.first=null;this.clearLine();this.marker.visible=false;this.report(tool==="pipeline"?"Tubería: selecciona el origen.":tool==="erase"?"Haz clic sobre una instalación para eliminarla.":tool==="navigate"?"Arrastra para desplazarte; botón derecho para girar.":"Haz clic en el terreno para construir.");}
@@ -84,7 +119,7 @@ export class IndustrialSandbox {
  }
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.meshes.has(id));return id;}
  undo(){this.dirty=true;const last=this.entities.at(-1);if(last){this.remove(last.id);this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
- overview(){this.dirty=true;this.camera.position.set(2175,2850,2400);this.controls.target.set(0,0,0);this.controls.update();}
- resetCamera(){this.dirty=true;this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
- dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.dispose();this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
+ overview(){this.zoomGoal=null;this.dirty=true;this.camera.position.set(2175,2850,2400);this.controls.target.set(0,0,0);this.controls.update();}
+ resetCamera(){this.zoomGoal=null;this.dirty=true;this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
+ dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.removeEventListener("change",this.onCameraChange);this.controls.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
 }
