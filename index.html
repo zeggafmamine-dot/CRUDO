@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/";</script>
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Cesium.js"></script>
-<script src="./terrain.js?v=0.2.1"></script>
+<script src="./terrain.js?v=0.2.2"></script>
 <style>
 *{box-sizing:border-box}html,body,#earth{width:100%;height:100%;margin:0;overflow:hidden}body{font:14px system-ui,sans-serif;background:#061019;color:#edf1f4}#earth{position:absolute;inset:0}.panel{position:absolute;background:rgba(12,21,29,.94);border:1px solid #35444d;border-radius:10px;padding:14px;box-shadow:0 6px 25px #0005}.brand{top:16px;left:16px;width:min(320px,calc(100% - 32px));}.brand h1{font-size:30px;letter-spacing:5px;margin:0;color:#e5b365}.sub{color:#9baab3;font-size:12px;letter-spacing:1px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.stats small{display:block;color:#a3b2bd;margin-bottom:4px}button,input{font:inherit}button{background:#23323c;color:#fff;border:1px solid #465761;border-radius:5px;padding:9px;cursor:pointer}button:hover{background:#40545e}button:disabled{opacity:.5;cursor:wait}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.zoom{position:absolute;right:16px;top:16px;display:grid;gap:6px}.zoom button{font-size:21px;width:42px;height:42px;padding:0}.help{bottom:38px;left:16px;max-width:min(420px,calc(100% - 32px));color:#b4c1c9;font-size:12px}.status{margin-top:9px;line-height:1.5;color:#e5b365;overflow-wrap:anywhere}details{margin-top:12px}summary{cursor:pointer;color:#a3b2bd}input{width:100%;padding:8px;margin:9px 0 6px;color:#fff;background:#101a22;border:1px solid #465761;border-radius:4px}#coords{font-variant-numeric:tabular-nums}button:focus-visible,summary:focus-visible{outline:2px solid #e5b365}#boot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#10222e;padding:20px;border-radius:8px;max-width:90%;z-index:2}#boot[hidden]{display:none}
 </style>
@@ -16,10 +16,10 @@
 <div id="earth" aria-label="Globo terrestre interactivo"></div>
 <div id="boot" role="status">Cargando motor geográfico...</div>
 <section class="panel brand">
-<h1>CRUDO</h1><div class="sub">EARTH ENGINE · v0.2.1</div>
+<h1>CRUDO</h1><div class="sub">EARTH ENGINE · v0.2.2</div>
 <div class="stats"><div><small>Altitud de cámara</small><strong id="height">—</strong></div><div><small>Escala visual</small><strong id="level">—</strong></div><div style="grid-column:span 2"><small>Ubicación seleccionada</small><strong id="coords">Ninguna</strong></div></div>
 <div class="buttons"><button data-view="planet">Planeta</button><button data-view="continent">Continente</button><button data-view="region">Región</button><button data-view="local">Local</button></div>
-<p class="sub">Relieve sombreado · sin edificios ni carreteras</p>
+<p class="sub">Relieve HD progresivo · sin edificios ni carreteras</p>
 <button id="testRelief" style="width:100%" disabled>Ver relieve de los Alpes</button><div id="status" class="status" aria-live="polite">Cargando relieve suave…</div>
 </section>
 <nav class="zoom" aria-label="Controles de zoom"><button id="plus" aria-label="Acercar">+</button><button id="minus" aria-label="Alejar">−</button><button id="north" aria-label="Orientar al norte">N</button></nav>
@@ -34,12 +34,24 @@
  const base=await C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl("Assets/Textures/NaturalEarthII"),{credit:"Natural Earth II"});
  const viewer=new C.Viewer("earth",{baseLayer:new C.ImageryLayer(base),baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,infoBox:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,terrainProvider:new C.EllipsoidTerrainProvider()});
  const scene=viewer.scene;
- scene.globe.maximumScreenSpaceError=1.8;
+ scene.globe.maximumScreenSpaceError=2.0;
+ scene.globe.tileCacheSize=300;
+ scene.globe.loadingDescendantLimit=8;
+ scene.globe.preloadAncestors=true;
+ scene.globe.preloadSiblings=false;
+ viewer.camera.moveStart.addEventListener(()=>{
+  scene.globe.maximumScreenSpaceError=4;
+  scene.requestRender();
+ });
+ viewer.camera.moveEnd.addEventListener(()=>{
+  scene.globe.maximumScreenSpaceError=2.0;
+  scene.requestRender();
+ });
  scene.globe.depthTestAgainstTerrain=true;
  scene.screenSpaceCameraController.minimumZoomDistance=15;
  scene.screenSpaceCameraController.maximumZoomDistance=40000000;
  scene.screenSpaceCameraController.enableCollisionDetection=true;
- viewer.resolutionScale=Math.min(1,1.5/(window.devicePixelRatio||1));
+ viewer.resolutionScale=1;
  let selected=null,marker=null;
  const presets={planet:22000000,continent:3500000,region:160000,local:900};
  function groundCenter(){
@@ -99,18 +111,13 @@
   viewer.terrainProvider=terrain;
   viewer.imageryLayers.addImageryProvider(window.CrudoTerrain.imagery(C,warn));
   $("testRelief").disabled=false;
-  status("Comprobando elevaciones y cargando sombreado…");
+  status("Relieve HD · cargando zona visible…");
+  scene.globe.tileLoadProgressEvent.addEventListener(count=>{
+   if(degraded)return;
+   status(count>0?"Relieve HD · cargando "+count+" sectores…":"Relieve HD · zona visible cargada");
+  });
   scene.requestRender();
-  try{
-   const samples=await C.sampleTerrain(terrain,8,[C.Cartographic.fromDegrees(6.865,45.832)]);
-   const height=samples[0].height;
-   if(!Number.isFinite(height)||height<500)throw Error("Elevación de prueba no válida");
-   if(!degraded)status("Relieve activo · prueba Alpes: "+Math.round(height)+" m");
-  }catch(error){
-   if(!degraded)status("Relieve instalado · elevación de prueba no verificada.");
-   console.warn("CRUDO elevation test",error);
-  }
-  scene.requestRender();
+
  }catch(error){
   status("Relieve no disponible. Mapa base activo.");
   console.warn("CRUDO terrain unavailable",error);
