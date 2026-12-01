@@ -258,7 +258,7 @@ try{
  // Fetch optional layers concurrently; the national map is usable first.
  const optional=Promise.allSettled([Promise.resolve(null),Promise.resolve(null),get(urls.physical)]);
  const data=await get(urls.world);
- countries=[]; // Do not display modern political borders in the 1859 game.
+ countries=[]; // Do not display modern political borders in the 1866 game.
  countryLabels=sortedLabels(countries,8);
  land=record(topojson.feature(data,data.objects.land),null);
  national=null;
