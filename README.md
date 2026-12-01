@@ -67,3 +67,9 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 
 ## v0.2.2 — Publicación de reloj compacto
 Mismo reloj de v0.2.1 con página alternativa crudo-v022.html y script map-v022.js de nombre único para evitar confusión con archivos antiguos en caché. Se añade .nojekyll para publicación estática. La publicación efectiva en GitHub Pages depende de la configuración y del despliegue del repositorio.
+
+## v0.2.3 — Menú de inicio
+- Se elimina la cabecera del mapa y se traslada el logotipo original a un menú de inicio a pantalla completa con el estilo Industrial Gold.
+- Nueva partida inicia en 1866. Menú pequeño sobre el mapa (o Escape) pausa el reloj y permite continuar la sesión o reiniciar con confirmación. No hay guardado persistente todavía.
+- Controles de zoom, Mundo y EE. UU. conservados como botones flotantes pequeños. Reloj compacto sin cambios. Se bloquea la interacción con el mapa mientras el menú está abierto. Sin nuevas dependencias.
+- Archivos de entrada index.html, crudo-v022.html y crudo-v023.html actualizados; scripts versionados. Sintaxis e IDs verificados, despliegue y comprobación visual pendientes.

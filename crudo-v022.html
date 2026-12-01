@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CRUDO v0.2.2 — Mapa político</title>
+<title>CRUDO v0.2.3 — Mapa político</title>
 <style>
 :root{color-scheme:dark;--coal:#101215;--iron:#1c2023;--steel:#30353a;--line:#4c473b;--gold:#e4b75b;--brass:#b38b42;--cream:#f3e7d0;--muted:#b9b3a5}
 *{box-sizing:border-box}
@@ -66,23 +66,61 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fle
 #borderYear{color:#b9b3a5}
 #retryHistory{font-size:10px;padding:3px 6px}
 @media(max-width:700px){.time-controls{bottom:8px;right:8px;gap:6px;padding:4px 5px 4px 8px}.time-controls time{font-size:13px}.time-buttons button{width:27px;height:25px}.oilbox{bottom:53px;max-height:calc(100% - 65px)}.panel{max-width:calc(100% - 16px);bottom:53px}}
+
+/* The map has no header. Navigation occupies only small floating controls. */
+.map-tools{position:absolute;top:10px;right:10px;z-index:3;display:flex;align-items:center;gap:4px}
+.map-tools button,.menu-button{font-size:11px;padding:5px 8px;min-height:28px;background:#1b1d1feb;border:1px solid #6d5938;border-radius:4px}
+.map-tools #plus,.map-tools #minus{font-size:15px;line-height:1;padding:5px 9px}
+.menu-button{position:absolute;top:10px;left:10px;z-index:3;display:flex;align-items:center;gap:6px;color:#e4b75b}
+.menu-button svg{width:14px;height:14px}
+.start-menu{position:fixed;inset:0;z-index:20;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 35%,#2b2b28 0%,#191c1e 40%,#101215 78%);padding:24px;color:var(--cream)}
+.start-menu[hidden]{display:none}
+.menu-content{width:min(480px,100%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;padding:40px 18px}
+.menu-brand .brand{display:flex;flex-direction:column;gap:24px;align-items:center}
+.menu-brand .brand-mark{width:96px;height:96px;border:1px solid #b38b42;border-radius:9px;box-shadow:0 0 0 6px #b38b4214;color:#eac16d}
+.menu-brand .brand-mark svg{width:67px;height:67px}
+.menu-brand h1{font-size:clamp(44px,9vw,76px);letter-spacing:.18em;font-weight:850;margin:0 -.18em 0 0;line-height:1;color:#eac16d}
+.menu-brand small{display:block;color:#b9b3a5;font-size:11px;letter-spacing:3.2px;margin-top:12px}
+.menu-rule{width:min(300px,85%);height:1px;background:linear-gradient(90deg,transparent,#b38b42,transparent);margin:7px 0}
+.menu-era{color:#dcb978;font-size:12px;letter-spacing:2px;margin:0;font-weight:650}
+.menu-tagline{color:#b9b3a5;font-size:14px;margin:0 0 13px}
+.menu-actions{display:flex;flex-direction:column;width:min(280px,100%);gap:10px}
+.menu-actions button{width:100%;padding:13px 15px;letter-spacing:.7px;font-size:14px}
+.menu-actions .menu-primary{background:linear-gradient(#e4bd70,#b68b3d);border-color:#e4c078;color:#211a0e}
+.menu-actions .menu-primary:hover{background:#f1d08b;color:#211a0e}
+.menu-version{color:#8e887a;font-size:10px;letter-spacing:2px;margin:18px 0 0}
+@media(max-width:500px){.map-tools{top:6px;right:6px;gap:2px}.map-tools button{padding:4px 5px;font-size:10px}.menu-button{top:6px;left:6px}.menu-content{padding:20px 10px}.menu-brand .brand-mark{width:75px;height:75px}.menu-brand .brand-mark svg{width:52px;height:52px}.menu-brand small{letter-spacing:1.6px}}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script defer src="./history.js?v=0.2.2"></script>
-<script defer src="./oil.js?v=0.2.2"></script>
-<script defer src="./oil-coverage.js?v=0.2.2"></script>
-<script defer src="./map-v022.js"></script>
+<script defer src="./history.js?v=0.2.3"></script>
+<script defer src="./oil.js?v=0.2.3"></script>
+<script defer src="./oil-coverage.js?v=0.2.3"></script>
+<script defer src="./map-v023.js"></script>
 </head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1>CRUDO</h1><small>INDUSTRIA PETROLÍFERA · 1866 · v0.2.2</small></div></div><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
+
 
 <section class="oilbar"><strong>Exploración petrolífera</strong><span><i aria-hidden="true"></i> Frontera negra gruesa: petróleo descubierto o producción documentada</span><span id="oilCount">0 territorios</span><span id="oilUnassigned"></span><span id="oilStatus">Cargando…</span><button id="oilRetry" hidden>Reintentar</button></section>
-<main><canvas id="map" aria-label="Mapa político mundial interactivo" tabindex="0"></canvas>
+<main><nav class="map-tools" aria-label="Navegación del mapa"><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></nav><button id="openMenu" class="menu-button" aria-label="Abrir menú de inicio" title="Menú (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Menú</button><canvas id="map" aria-label="Mapa político mundial interactivo" tabindex="0"></canvas>
 <div class="panel"><strong id="selection">Selecciona un territorio</strong><div class="legend"><span><i class="swatch" style="background:#34454e"></i>Agua</span><span><i class="swatch" style="background:#b8b58c"></i>Llanuras</span><span><i class="swatch" style="background:#d9b36b"></i>Desiertos</span><span><i class="swatch" style="background:#978574"></i>Montañas</span><span><i class="swatch" style="background:#d7dcda"></i>Hielo</span></div></div><aside id="oilDetails" class="oilbox" hidden><button id="oilClose" aria-label="Cerrar">×</button><h3 id="oilName"></h3><div id="oilSummary"></div><div id="oilEvidence" hidden></div><div id="oilList" role="list" aria-label="Zonas petrolíferas conocidas"></div><small>Asignación por fronteras históricas y coordenadas aproximadas. Los campos fuera de polígonos pueden asignarse por país documentado. Sin fecha histórica no se muestran.</small></aside><section class="time-controls" aria-label="Control del tiempo"><time id="year" datetime="1866-01-01">01/01/1866</time><div class="time-buttons" role="group" aria-label="Velocidad del tiempo">
 <button id="pause" title="Pausar" aria-label="Pausar" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zm5 0h3v10H9z"/></svg></button>
 <button id="play" title="Normal: 30 días por segundo" aria-label="Velocidad normal: un mes por segundo" aria-pressed="false" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2l9 6-9 6z"/></svg></button>
 <button id="fast" title="Rápido: 90 días por segundo" aria-label="Velocidad rápida: tres meses por segundo" aria-pressed="false" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l7 5-7 5zm7 0l7 5-7 5z"/></svg></button>
 </div></section><div id="error" hidden></div></main>
 <footer><span id="status" role="status">Cargando mapa…</span><span id="borderYear">Cargando fronteras…</span><button id="retryHistory" hidden>Reintentar mapa</button><span id="zoom">Zoom 1×</span><span id="fps">FPS: —</span><span>Arrastra · rueda para zoom · clic para seleccionar</span><span>Datos: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> / US Census / <a href="https://github.com/ucmerced-giscenter/cliopatria" target="_blank" rel="noopener">Cliopatria / UC Merced (CC BY 4.0)</a> / <a href="https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/" target="_blank" rel="noopener">GEM GOGET (CC BY 4.0)</a> / <a href="https://jamescust.com/data/" target="_blank" rel="noopener">Giant Oil and Gas Fields</a> / <a href="https://ourworldindata.org/grapher/oil-production-by-country" target="_blank" rel="noopener">OWID · producción</a></span></footer>
+<section id="startMenu" class="start-menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="menu-content">
+    <div class="menu-brand"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1 id="menuTitle">CRUDO</h1><small>INDUSTRIA PETROLÍFERA</small></div></div></div>
+    <div class="menu-rule"></div>
+    <p class="menu-era">1866 — EL COMIENZO DE UNA ERA</p>
+    <p class="menu-tagline">Construye tu imperio petrolífero.</p>
+    <div class="menu-actions">
+      <button id="newGame" class="menu-primary">Nueva partida</button>
+      <button id="resumeGame" hidden>Continuar partida</button>
+    </div>
+    <p class="menu-version">CRUDO · v0.2.3</p>
+  </div>
+</section>
+<script defer src="./menu-v023.js"></script>
 </body></html>
