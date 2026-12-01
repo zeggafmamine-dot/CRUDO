@@ -29,9 +29,10 @@ function groundTexture(onReady:()=>void){
  };
  const load=(url:string,fallback?:()=>void)=>{if(disposed)return;const img=new Image();img.crossOrigin="anonymous";img.onload=()=>{if(!apply(img)&&!disposed)fallback?.();};img.onerror=()=>{if(!disposed)fallback?.();};img.src=url;};
  const desert=realMap.id==="permian";
- const file=desert?"desert-cracked-soil.webp":"grass-rocky-ground.webp";
- const preview=desert?"https://3dtexel.com/wp-content/uploads/2025/02/Desert_Cracked_Soil_1K_BaseColor.webp":groundPreview;
- load(new URL("textures/3dtexel/"+file,document.baseURI).href,()=>load(preview,desert?()=>load(new URL("textures/3dtexel/grass-rocky-ground.webp",document.baseURI).href,()=>load(groundPreview)):undefined));
+ const mountain=realMap.id==="santapaula";
+ const file=mountain?"rock-lichen.webp":desert?"desert-cracked-soil.webp":"grass-rocky-ground.webp";
+ const preview=mountain?"https://3dtexel.com/wp-content/uploads/2025/03/T_Rock_Lichen_10_Jpeg_BaseColor.webp":desert?"https://3dtexel.com/wp-content/uploads/2025/02/Desert_Cracked_Soil_1K_BaseColor.webp":groundPreview;
+ load(new URL("textures/3dtexel/"+file,document.baseURI).href,()=>load(preview,(desert||mountain)?()=>load(new URL("textures/3dtexel/grass-rocky-ground.webp",document.baseURI).href,()=>load(groundPreview)):undefined));
  return t;
 }
 // Fixed visual resolution: geometry is created once, never changed by zoom or pan.
@@ -39,7 +40,8 @@ export const TERRAIN_STEP=8;
 export function createTerrain(onReady:()=>void=()=>{}){
  const group=new THREE.Group(),grid=new THREE.Group(),tiles:THREE.Mesh[]=[];
  const desert=realMap.id==="permian";
- const green=new THREE.Color(desert?"#b69b6b":"#47683c"),meadow=new THREE.Color(desert?"#d1b785":"#839658"),dry=new THREE.Color(desert?"#c6aa78":"#a6a073"),earth=new THREE.Color(desert?"#a77b51":"#947c60"),rock=new THREE.Color(desert?"#927d66":"#777a73"),peak=new THREE.Color(desert?"#ccb69a":"#b5b4aa");
+ const mountain=realMap.id==="santapaula";
+ const green=new THREE.Color(mountain?"#69745b":desert?"#b69b6b":"#47683c"),meadow=new THREE.Color(mountain?"#969b72":desert?"#d1b785":"#839658"),dry=new THREE.Color(mountain?"#b3a68a":desert?"#c6aa78":"#a6a073"),earth=new THREE.Color(mountain?"#9d876f":desert?"#a77b51":"#947c60"),rock=new THREE.Color(mountain?"#77746c":desert?"#927d66":"#777a73"),peak=new THREE.Color(mountain?"#b8b2a7":desert?"#ccb69a":"#b5b4aa");
  const color=new THREE.Color(),normal=new THREE.Vector3();
  const texture=groundTexture(onReady);
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,map:texture});
@@ -54,8 +56,8 @@ export function createTerrain(onReady:()=>void=()=>{}){
    color.copy(green).lerp(meadow,smooth(-.46,.38,variation));
    color.lerp(dry,smooth(.05,.52,-s.moisture+.14*s.detail)*.62);
    color.lerp(earth,smooth(.17,.48,s.slope)*.8);
-   color.lerp(rock,Math.max(smooth(.33,.9,s.slope),smooth(104,195,y)*.75));
-   color.lerp(peak,smooth(175,245,y)*.65);
+   color.lerp(rock,Math.max(smooth(.33,.9,s.slope),smooth(mountain?180:104,mountain?380:195,y)*.75));
+   color.lerp(peak,smooth(mountain?330:175,mountain?520:245,y)*.65);
    color.multiplyScalar(.94+.13*s.detail);
    colors.push(color.r,color.g,color.b);
    if(i<n&&j<n){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;indices.push(a,c,b,b,c,d);}

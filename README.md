@@ -52,3 +52,6 @@ Ambos mapas conservan sus centros, altura y materiales; se reduce el ancho y lar
 
 ### Zoom suave del laboratorio 3D
 La rueda modifica una distancia objetivo logarítmica; la cámara se aproxima gradualmente con velocidad limitada. Se evitan raycasts de construcción al arrastrar o durante el zoom y se limita el DPR a 1,5 en pantallas de alta densidad, sin variar resolución al acercar/alejar. No se modifican mapas ni escala de edificios. Rendimiento pendiente de medida en GPU real.
+
+### Tercer mapa: Santa Paula, California
+Zona petrolífera montañosa, 3.072 × 3.072 m, barrancos y pendientes pronunciadas, textura Rock With Lichen CC0. Relieve geográfico si está disponible; alternativa sintética de montaña identificada. Construcciones independientes y mismas herramientas. El selector contiene tres mapas y mantiene el zoom suavizado.

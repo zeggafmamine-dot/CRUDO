@@ -125,3 +125,5 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fle
 #sandboxGrid[aria-pressed=true]{background:#d6ad60;color:#211a0e;border-color:#e4c078}
 
 .sandbox-map-content{width:min(760px,100%)}.map-choice{gap:10px;padding:12px;min-height:220px}.map-swatch{display:block;width:100%;height:100px;border-radius:4px;background-size:cover;background-position:center;border:1px solid #ffffff20}.map-oilcreek{background-image:linear-gradient(165deg,#9aa6a6 0%,#9aa6a6 24%,#506449 25%,#889663 46%,#476342 47%,#6e8250 68%,#9c9269 69%)}.map-permian{background-image:linear-gradient(165deg,#aebbc1 0%,#aebbc1 24%,#a47b52 25%,#c9a977 46%,#98704e 47%,#c6a579 68%,#b49a68 69%)}
+
+.sandbox-map-content{width:min(1020px,100%)}.sandbox-map-content .scenario-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.map-santapaula{background-image:linear-gradient(155deg,#aab8bf 0%,#aab8bf 21%,#686968 22%,#b4ac96 38%,#77776f 39%,#8d877b 55%,#5f6255 56%,#9a967b 75%,#746e61 76%)}@media(max-width:740px){.sandbox-map-content .scenario-grid{grid-template-columns:1fr}}

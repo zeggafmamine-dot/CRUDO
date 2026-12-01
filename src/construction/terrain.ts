@@ -39,8 +39,22 @@ function rawHeight(x:number,z:number){
  const valleyDetail=basin*(.5+.5*smooth(0,90,Math.abs(east)));
  return mountains+foothills-ravines+valleyDetail;
 }
+// Distinct steep synthetic relief used only if Santa Paula's geographic DEM is unavailable.
+function mountainHeight(x:number,z:number){
+ const axis=150*Math.sin(z/430)+65*Math.sin(z/150);
+ const distance=Math.abs(x-axis);
+ const wall=smooth(95,690,distance);
+ const ridge=1-Math.abs(fbm(x+90*noise(x/300,z/300),z,270,4,SEED+421));
+ const gullies=95*Math.pow(1-Math.abs(noise(x/145,z/240,SEED+433)),6);
+ return wall*(160+420*Math.pow(ridge,2.1)-gullies+75*fbm(x,z,650,4,SEED+447))+8*fbm(x,z,180,3,SEED+459);
+}
+const mountainCache=new Float32Array(N*N);mountainCache.fill(NaN);
 export function vertexHeight(x:number,z:number):number{
  if(realMap.height)return realMap.height(x,z);
+ if(realMap.id==="santapaula"){
+  if(x>=-HALF&&x<=HALF&&z>=-HALF&&z<=HALF&&x%GRID===0&&z%GRID===0){const i=(z+HALF)/GRID*N+(x+HALF)/GRID;if(Number.isNaN(mountainCache[i]))mountainCache[i]=mountainHeight(x,z);return mountainCache[i];}
+  return mountainHeight(x,z);
+ }
  if(realMap.id==="permian")return 9*fbm(x,z,560,4,SEED+213)+55*smooth(.0,.6,fbm(x,z,850,4,SEED+271))*(.5+.5*fbm(x,z,210,3,SEED+313));
  if(x>=-HALF&&x<=HALF&&z>=-HALF&&z<=HALF&&x%GRID===0&&z%GRID===0){
   const i=(z+HALF)/GRID*N+(x+HALF)/GRID;

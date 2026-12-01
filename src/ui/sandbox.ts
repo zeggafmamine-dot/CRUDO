@@ -5,7 +5,7 @@ import type {IndustrialSandbox} from "../graphics/local3d/scene.ts";
 export function mountSandbox(onExit:()=>void){
  const screen=el("sandboxScreen"),canvasHost=el("sandboxCanvasHost"),status=el("sandboxStatus");
  let scene:IndustrialSandbox|null=null,generation=0,controller:AbortController|null=null;
- const entities:Record<SandboxMapId,Entity[]>={oilcreek:[],permian:[]};
+ const entities:Record<SandboxMapId,Entity[]>={oilcreek:[],permian:[],santapaula:[]};
  const grid=el<HTMLButtonElement>("sandboxGrid");let gridVisible=false;
  grid.onclick=()=>{gridVisible=!gridVisible;grid.setAttribute("aria-pressed",String(gridVisible));scene?.setGrid(gridVisible);};
  const buttons=Array.from(screen.querySelectorAll<HTMLButtonElement>("[data-build-tool]"));

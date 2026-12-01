@@ -32,6 +32,7 @@ export class IndustrialSandbox {
   this.camera.position.set(150,160,180);
   this.controls=new OrbitControls(this.camera,canvas);this.controls.target.set(0,0,0);this.controls.enableDamping=true;this.controls.dampingFactor=.15;
   this.controls.minDistance=MIN_DISTANCE;this.controls.maxDistance=MAX_DISTANCE;this.controls.zoomSpeed=.45;this.controls.maxPolarAngle=Math.PI*.48;
+  if(realMap.id==="santapaula")this.camera.position.set(350,Math.max(500,heightAt(350,420)+180),420);
   this.controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
   this.controls.addEventListener("change",this.onCameraChange);
   canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
@@ -120,6 +121,6 @@ export class IndustrialSandbox {
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.meshes.has(id));return id;}
  undo(){this.dirty=true;const last=this.entities.at(-1);if(last){this.remove(last.id);this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
  overview(){this.zoomGoal=null;this.dirty=true;this.camera.position.set(2175,2850,2400);this.controls.target.set(0,0,0);this.controls.update();}
- resetCamera(){this.zoomGoal=null;this.dirty=true;this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
+ resetCamera(){this.zoomGoal=null;this.dirty=true;if(realMap.id==="santapaula")this.camera.position.set(350,Math.max(500,heightAt(350,420)+180),420);else this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
  dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.removeEventListener("change",this.onCameraChange);this.controls.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
 }

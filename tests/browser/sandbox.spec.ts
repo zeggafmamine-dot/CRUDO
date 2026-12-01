@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 test("construction sandbox places well, tank, pipe and preserves session",async({page})=>{
- test.setTimeout(120000);
+ test.setTimeout(150000);
  await page.route("https://cdn.jsdelivr.net/**",r=>r.fulfill({status:503,body:"offline"}));
  await page.route("https://raw.githubusercontent.com/GlobalEnergyMonitor/**",r=>r.fulfill({status:503,body:"offline"}));
  // This test checks deterministic fallback construction; geographic service tests are separate.
@@ -9,7 +9,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  const aerialRequests:string[]=[];
  page.on("request",r=>{if(/imagery\.nationalmap\.gov|basemap\.nationalmap\.gov|\/maps\/oilcreek\/photo\.jpg/.test(r.url()))aerialRequests.push(r.url());});
  await page.goto("/?gpu=webgl");
- await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxMapMenu")).toBeVisible();await page.locator('[data-sandbox-map="oilcreek"]').click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
+ await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxMapMenu")).toBeVisible();await expect(page.locator("#sandboxMapMenu [data-sandbox-map]")).toHaveCount(3);await page.locator('[data-sandbox-map="oilcreek"]').click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
  await expect(page.locator(".sandbox-header")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  const canvas=page.locator("#sandboxCanvas");
@@ -44,6 +44,14 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxMapTitle")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
  await page.screenshot({path:"test-results/sandbox-permian.png"});
+ await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
+ await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="santapaula"]').click();
+ await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});
+ await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-map","santapaula");
+ await expect(page.locator("#sandboxMapTitle")).toContainText("Santa Paula");
+ await expect(page.locator("#sandboxMapTitle")).toContainText("3.072 × 3.072 m");
+ await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
+ await page.screenshot({path:"test-results/sandbox-santapaula.png"});
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
  expect(aerialRequests).toEqual([]);
 });

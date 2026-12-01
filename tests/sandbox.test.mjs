@@ -8,3 +8,15 @@ test("expanded terrain is deterministic, varied and buildable in the valley",()=
 test("pipe route follows surface with positive clearance",()=>{const r=routePoints({x:-300,z:-204},{x:0,z:0});assert.ok(r.length>100);for(const p of r)assert.ok(Math.abs(p.y-heightAt(p.x,p.z)-.95)<1e-8);});
 
 test("reduced map boundaries and tile count",()=>{assert.equal(HALF*2,3072);assert.ok(canPlace([],"well",{x:0,z:1200}));assert.equal(canPlace([],"well",{x:0,z:1536}),false);for(const [x,z] of [[-1536,-1536],[1536,1536],[0,1200]])assert.ok(Number.isFinite(heightAt(x,z)));});
+
+import {realMap,SANDBOX_MAPS} from "../src/construction/real-map.js";
+test("Santa Paula fallback is distinct, mountainous and finite",()=>{
+ const old=realMap.id;
+ try{
+  assert.equal(Object.keys(SANDBOX_MAPS).length,3);
+  realMap.id="santapaula";
+  let min=Infinity,max=-Infinity;
+  for(let x=-1440;x<=1440;x+=80)for(let z=-1440;z<=1440;z+=80){const y=vertexHeight(x,z);assert.ok(Number.isFinite(y));min=Math.min(min,y);max=Math.max(max,y);}
+  assert.ok(max-min>300);assert.ok(footprint(0,0,6).range<1);
+ }finally{realMap.id=old;}
+});
