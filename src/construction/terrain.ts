@@ -1,6 +1,6 @@
-import {realMap} from "./real-map.js";
+import {realMap,MAP_HALF} from "./real-map.js";
 // Synthetic fallback; geographic terrain when the real map is available.
-export const HALF=3072, GRID=4, TILE=512;
+export const HALF=MAP_HALF, GRID=4, TILE=512;
 const SEED=0x43525544;
 const N=HALF*2/GRID+1;
 const cache=new Float32Array(N*N);cache.fill(NaN);

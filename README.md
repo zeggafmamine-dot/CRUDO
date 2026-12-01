@@ -45,4 +45,7 @@ Mapa 6144×6144 m (37,75 km²), 144 regiones de 512 m, resolución visual y cuad
 Validación: https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46724973448. Vista previa tras CI correcto: https://zeggafmamine-dot.github.io/CRUDO/preview/v0.3.0-large/ .
 
 ### Selector de mapas 3D
-Modo desarrollo 3D → Oil Creek (Pensilvania) o McCamey (Texas). Ambos 6144 × 6144 m, elevación geográfica USGS/Mapzen, materiales 3DTexel CC0 y colores procedurales, sin imágenes aéreas. Las instalaciones de cada mapa se conservan de forma independiente durante la sesión. Si falla el DEM se muestra terreno sintético identificado; si falla la textura se mantiene detalle procedural. Véase docs/ASSETS.md.
+Modo desarrollo 3D → Oil Creek (Pensilvania) o McCamey (Texas). Ambos 3072 × 3072 m, elevación geográfica USGS/Mapzen, materiales 3DTexel CC0 y colores procedurales, sin imágenes aéreas. Las instalaciones de cada mapa se conservan de forma independiente durante la sesión. Si falla el DEM se muestra terreno sintético identificado; si falla la textura se mantiene detalle procedural. Véase docs/ASSETS.md.
+
+### Mapas reducidos
+Ambos mapas conservan sus centros, altura y materiales; se reduce el ancho y largo al 50% (3.072 × 3.072 m, 9,44 km²), con 36 regiones de 512 m en vez de 144. Resolución visual fija de 8 m y construcción de 4 m. Cámara general adaptada a la nueva extensión.

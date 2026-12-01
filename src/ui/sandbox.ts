@@ -19,7 +19,7 @@ export function mountSandbox(onExit:()=>void){
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!screen.hidden){e.preventDefault();e.stopImmediatePropagation();exit();}},true);
  return async function enter(mapId:SandboxMapId){
   controller?.abort();const abort=new AbortController();controller=abort;
-  const id=++generation;screen.hidden=false;status.textContent="Preparando relieve y motor gráfico…";el("sandboxBackend").textContent="";el("sandboxMapTitle").textContent=SANDBOX_MAPS[mapId].title+" · 6.144 × 6.144 m";
+  const id=++generation;screen.hidden=false;status.textContent="Preparando relieve y motor gráfico…";el("sandboxBackend").textContent="";el("sandboxMapTitle").textContent=SANDBOX_MAPS[mapId].title+" · 3.072 × 3.072 m";
   const previous=counts(entities[mapId]);el("sandboxCounts").textContent=previous.well+" pozos · "+previous.storage+" depósitos · "+previous.pipeline+" tuberías";el("sandboxExit").focus();
   for(const b of buttons)b.disabled=true;
   const canvas=document.createElement("canvas");canvas.id="sandboxCanvas";canvas.dataset.map=mapId;canvas.setAttribute("aria-label","Terreno industrial 3D");canvasHost.replaceChildren(canvas);

@@ -1,5 +1,6 @@
 // Two fixed geographic extents. Only numerical elevations, never aerial imagery.
-const HALF=3072,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
+export const MAP_HALF=1536;
+const HALF=MAP_HALF,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
 export const SANDBOX_MAPS={
  oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Small Rock Grass"},
  permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Desert Cracked Soil / Small Rock Grass (respaldo)"}
@@ -21,9 +22,22 @@ async function getElevation(id){
  const left=cx-edge,right=cx+edge,top=cy+edge,bottom=cy-edge;
  const x0=Math.floor((px(left)-1)/256),x1=Math.floor((px(right)+1)/256),y0=Math.floor((py(top)-1)/256),y1=Math.floor((py(bottom)+1)/256);
  const width=(x1-x0+1)*256,height=(y1-y0+1)*256,ctx=canvas(width,height);
- let local=null;try{local=await image(new URL("maps/"+id+"/elevation.png",document.baseURI).href);}catch{}
- if(local&&local.width===width&&local.height===height)ctx.drawImage(local,0,0);
- else{
+ // A smaller extent must not reinterpret a cached 6 km mosaic with the wrong tile origin.
+ let local=null;try{local=await image(new URL("maps/"+id+"/elevation-3072.png",document.baseURI).href);}catch{}
+ let ready=false;
+ if(local&&local.width===width&&local.height===height){ctx.drawImage(local,0,0);ready=true;}
+ if(!ready){
+  const legacyEdge=3072*scale;
+  const lx0=Math.floor((px(cx-legacyEdge)-1)/256),lx1=Math.floor((px(cx+legacyEdge)+1)/256);
+  const ly0=Math.floor((py(cy+legacyEdge)-1)/256),ly1=Math.floor((py(cy-legacyEdge)+1)/256);
+  try{
+   const legacy=await image(new URL("maps/"+id+"/elevation.png",document.baseURI).href);
+   if(legacy.width===(lx1-lx0+1)*256&&legacy.height===(ly1-ly0+1)*256&&x0>=lx0&&x1<=lx1&&y0>=ly0&&y1<=ly1){
+    ctx.drawImage(legacy,(x0-lx0)*256,(y0-ly0)*256,width,height,0,0,width,height);ready=true;
+   }
+  }catch{}
+ }
+ if(!ready){
  const jobs=[];
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push(image("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+Z+"/"+x+"/"+y+".png").then(img=>ctx.drawImage(img,(x-x0)*256,(y-y0)*256)));
  await Promise.all(jobs);

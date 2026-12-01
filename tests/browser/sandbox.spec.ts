@@ -10,7 +10,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  page.on("request",r=>{if(/imagery\.nationalmap\.gov|basemap\.nationalmap\.gov|\/maps\/oilcreek\/photo\.jpg/.test(r.url()))aerialRequests.push(r.url());});
  await page.goto("/?gpu=webgl");
  await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxMapMenu")).toBeVisible();await page.locator('[data-sandbox-map="oilcreek"]').click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
- await expect(page.locator(".sandbox-header")).toContainText("6.144 × 6.144 m");
+ await expect(page.locator(".sandbox-header")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","true");
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
@@ -30,6 +30,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-map","permian");
  await expect(page.locator("#sandboxMapTitle")).toContainText("McCamey");
+ await expect(page.locator("#sandboxMapTitle")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
  await page.screenshot({path:"test-results/sandbox-permian.png"});
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
