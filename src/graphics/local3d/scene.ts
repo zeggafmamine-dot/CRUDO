@@ -62,7 +62,7 @@ export class IndustrialSandbox {
  private place(p:Point){
   if(this.tool==="navigate")return;
   if(this.tool==="erase"){
-   const hit=this.ray.intersectObjects(this.objects.children,true)[0];let o=hit?.object;
+   const hit=this.ray.intersectObjects(this.objects.children,true)[0];let o:THREE.Object3D|undefined=hit?.object;
    while(o&&!o.userData.id)o=o.parent??undefined;
    if(o?.userData.id){this.remove(String(o.userData.id));this.report("Instalación eliminada.");}return;
   }
