@@ -10,7 +10,7 @@ export class IndustrialSandbox {
  private camera=new THREE.PerspectiveCamera(48,1,.3,18000);
  private controls:OrbitControls;
  private ray=new THREE.Raycaster();
- private terrain=createTerrain();
+ private terrain=createTerrain(()=>{this.dirty=true;});
  private objects=new THREE.Group();
  private marker=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:"#e4b75b",side:THREE.DoubleSide}));
  private line:THREE.Line|null=null;
