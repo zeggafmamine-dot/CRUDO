@@ -2,10 +2,10 @@ import {GRID,HALF,heightAt} from "./terrain.ts";
 import {buildingSpec,type BuildingKind} from "./buildings.ts";
 export {GRID,HALF};
 export type Point={x:number;z:number};
-export type Building={id:string;kind:BuildingKind;at:Point;level?:number};
-export type Pipe={id:string;kind:"pipeline";from:Point;to:Point};
+export type Building={id:string;kind:BuildingKind;at:Point;level?:number;running?:boolean;stock?:number};
+export type Pipe={id:string;kind:"pipeline";from:Point;to:Point;level?:number};
 export type Entity=Building|Pipe;
-export type Tool="well"|"storage"|"pipeline"|"erase"|"navigate";
+export type Tool="well"|"storage"|"pipeline"|"erase"|"navigate"|"operate";
 export const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function snap(p:Point):Point{return {x:Math.round(p.x/GRID)*GRID,z:Math.round(p.z/GRID)*GRID};}
 export function inside(p:Point,margin=0):boolean{return Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=HALF-margin&&Math.abs(p.z)<=HALF-margin;}

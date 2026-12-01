@@ -58,3 +58,6 @@ Zona petrolífera montañosa, 3.072 × 3.072 m, barrancos y pendientes pronuncia
 
 ### 20 modelos de construcción
 Pozo y Almacén disponen de diez niveles cada uno, elegibles directamente antes de colocar. Modelos 3D originales, desde cabezal y tanque hasta campo de pozos y macroparque de tanques; huellas rectangulares crecientes, comprobación de solapes y pendiente, contorno de colocación. No refinerías ni fábricas. El nivel es visual, sin producción ni costes todavía.
+
+### Operación y caudal (laboratorio 3D)
+Los 20 edificios tienen tres luces físicas y se pueden parar/arrancar en Gestionar instalaciones. Los pozos tienen un caudal nominal, los depósitos tienen inventario y capacidad, y las tuberías cinco diámetros/caudales seleccionables y modificables. Simulación de red simplificada en ambos sentidos, con capacidad compartida por tramo y asignación por orden de construcción; los cruces no conectan si no comparten extremos. El exceso bloquea la extracción y no se añade a depósitos llenos. Verde en marcha; rojo parado; amarillo pozo limitado o depósito lleno con demanda adicional de entrada. Ocho segundos reales equivalen a un día simulado, sin progreso fuera del mapa. Cifras de diseño ajustables, no cálculos de ingeniería ni economía. Los indicadores no emiten luces dinámicas y la simulación se actualiza dos veces por segundo.

@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
 import {buildingFootprint,type Entity,type Point} from "../../construction/sandbox.ts";
+import {pipeSpec,type Signal} from "../../construction/flow.ts";
 import {buildingSpec,normalizeLevel,type BuildingSpec} from "../../construction/buildings.ts";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {heightAt,routePoints} from "../../construction/terrain.ts";
@@ -112,25 +113,45 @@ function batch(root:THREE.Group){
   merged.computeBoundingSphere();root.add(new THREE.Mesh(merged,material));
  }
 }
-function pipe(root:THREE.Group,from:Point,to:Point){
- const points=routePoints(from,to).map(p=>new THREE.Vector3(p.x,p.y,p.z));
+function pipe(root:THREE.Group,from:Point,to:Point,level=1){
+ const r=pipeSpec(level).radius,clearance=Math.max(.95,r+.45);
+ const points=routePoints(from,to).map(p=>new THREE.Vector3(p.x,p.y+clearance-.95,p.z));
  const path=new THREE.CurvePath<THREE.Vector3>();
  for(let i=1;i<points.length;i++)path.add(new THREE.LineCurve3(points[i-1],points[i]));
- const tube=new THREE.Mesh(new THREE.TubeGeometry(path,Math.max(1,points.length*2),.37,8,false),mat(dark));root.add(tube);
+ const tube=new THREE.Mesh(new THREE.TubeGeometry(path,Math.max(1,points.length*2),r,8,false),mat(dark));root.add(tube);
  const n=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/12));
- const supports=new THREE.InstancedMesh(new THREE.BoxGeometry(.85,.65,.85),mat(steel),n+1);
+ const supports=new THREE.InstancedMesh(new THREE.BoxGeometry(Math.max(.85,r*2),clearance-r,Math.max(.85,r*2)),mat(steel),n+1);
  const matrix=new THREE.Matrix4();
- for(let i=0;i<=n;i++){const t=i/n,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;matrix.makeTranslation(x,heightAt(x,z)+.32,z);supports.setMatrixAt(i,matrix);}supports.instanceMatrix.needsUpdate=true;root.add(supports);
- for(const p of [points[0],points[points.length-1]])cylinder(root,.57,.57,.24,p.x,p.y,p.z,gold,16);
+ for(let i=0;i<=n;i++){const t=i/n,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;matrix.makeTranslation(x,heightAt(x,z)+(clearance-r)/2,z);supports.setMatrixAt(i,matrix);}supports.instanceMatrix.needsUpdate=true;root.add(supports);
+ for(const p of [points[0],points[points.length-1]])cylinder(root,r+.2,r+.2,.24,p.x,p.y,p.z,gold,16);
+}
+const lampColors:Record<Signal,number>={red:0xff3434,yellow:0xffd12c,green:0x35ef66};
+function addSignal(root:THREE.Group,s:BuildingSpec){
+ const height=new THREE.Box3().setFromObject(root).max.y,scale=Math.max(1,Math.min(2.2,s.width/24));
+ const g=new THREE.Group();g.position.set(s.width/2-1.6*scale,height+.6*scale,s.depth/2-1.6*scale);g.scale.setScalar(scale);root.add(g);
+ // A small vertical beacon above the installation; no dynamic lights/shadows.
+ box(g,1.3,3.8,1.3,0,1.8,0,dark);
+ for(const [i,state] of (["red","yellow","green"] as Signal[]).entries()){
+  const material=new THREE.MeshBasicMaterial({color:0x252a28});
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(.55,10,8),material);lamp.position.set(0,3.1-i*1.25,0);lamp.userData.signalLamp=state;g.add(lamp);
+ }
+ // Place lamps outside the mast housing on all viewing sides.
+ g.children[0].scale.set(.53,1,.53);
+}
+export function setSignal(root:THREE.Group,state:Signal){
+ if(root.userData.signal===state)return false;
+ root.userData.signal=state;
+ root.traverse(o=>{if(o.userData.signalLamp){const m=o as THREE.Mesh<THREE.SphereGeometry,THREE.MeshBasicMaterial>;const signal=o.userData.signalLamp as Signal;m.material.color.setHex(signal===state?lampColors[signal]:0x242726);}});
+ return true;
 }
 export function model(entity:Entity):THREE.Group{
  const root=new THREE.Group();
- if(entity.kind==="pipeline")pipe(root,entity.from,entity.to);
+ if(entity.kind==="pipeline")pipe(root,entity.from,entity.to,entity.level);
  else{
   const {x,z}=entity.at,level=normalizeLevel(entity.level),s=buildingSpec(entity.kind,level),f=buildingFootprint(entity.at,entity.kind,level);
   if(entity.kind==="well")well(root,level,s);else storage(root,level,s);
   if(f.range>.10){const h=f.range+.25;box(root,s.width-.35,h,s.depth-.35,0,-h/2,0,"#706a5a");}
-  batch(root);root.position.set(x,f.max+.06,z);
+  batch(root);addSignal(root,s);root.position.set(x,f.max+.06,z);
   root.userData.level=level;
  }
  root.userData.id=entity.id;return root;
