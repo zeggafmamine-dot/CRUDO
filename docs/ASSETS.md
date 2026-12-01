@@ -1,0 +1,2 @@
+# Pipeline Blender → GLB
+Modelar activos originales (pozo, refinería, puerto), escala metros, eje Z arriba en Blender, aplicar transformaciones y exportar glTF 2.0/GLB. Conservar .blend y autor/licencia de cada textura/sonido. Presupuesto por LOD y atlas; futuro KTX2/Basis y Meshopt/Draco tras medir. Separar modelos de datos de simulación, identificarlos por modelId. No se han creado activos 3D aún.

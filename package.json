@@ -1,0 +1,30 @@
+{
+  "name": "crudo",
+  "version": "0.3.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "d3": "7.9.0",
+    "topojson-client": "3.1.0",
+    "@supabase/supabase-js": "2.89.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.6",
+    "typescript": "5.9.3",
+    "@types/three": "0.180.0",
+    "@types/d3": "7.4.3",
+    "@types/topojson-client": "3.1.5",
+    "@types/geojson": "7946.0.16"
+  }
+}
