@@ -2,7 +2,6 @@ name: Publish v0.3.0 test preview
 on:
   push:
     branches: ['develop/v0.3.0']
-    paths: ['.github/workflows/preview-v030.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -53,5 +52,5 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "publish: CRUDO six kilometre preview with fixed terrain resolution"
+          git commit -m "publish: CRUDO CC0 terrain preview"
           git push origin HEAD:main

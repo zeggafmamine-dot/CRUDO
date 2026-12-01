@@ -39,7 +39,7 @@ export class IndustrialSandbox {
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
   canvas.title=realMap.height?realMap.attribution:"Terreno sintético de respaldo: datos reales no disponibles";
-  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=realMap.height?(realMap.photo?realMap.attribution:"Oil Creek · Relieve USGS 3DEP / Mapzen / AWS Terrain Tiles · Fotografía no disponible"):canvas.title;
+  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=(realMap.height?realMap.attribution:canvas.title)+" · Material de terreno: 3DTexel CC0 / color procedural";
   credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
   this.loop();this.report("Selecciona una herramienta y haz clic en el terreno.");
  }

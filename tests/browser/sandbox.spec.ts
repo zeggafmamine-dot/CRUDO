@@ -5,8 +5,8 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  // This test checks deterministic fallback construction; geographic service tests are separate.
  await page.route("**/maps/oilcreek/**",r=>r.fulfill({status:404,body:"offline"}));
  await page.route("https://s3.amazonaws.com/elevation-tiles-prod/**",r=>r.fulfill({status:503,body:"offline"}));
- await page.route("https://imagery.nationalmap.gov/**",r=>r.fulfill({status:503,body:"offline"}));
- await page.route("https://basemap.nationalmap.gov/**",r=>r.fulfill({status:503,body:"offline"}));
+ const aerialRequests:string[]=[];
+ page.on("request",r=>{if(/imagery\.nationalmap\.gov|basemap\.nationalmap\.gov|\/maps\/oilcreek\/photo\.jpg/.test(r.url()))aerialRequests.push(r.url());});
  await page.goto("/?gpu=webgl");
  await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
  await expect(page.locator(".sandbox-header")).toContainText("6.144 × 6.144 m");
@@ -25,4 +25,5 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.locator("#sandboxExit").click();await expect(page.locator("#startMenu")).toBeVisible();
  await page.locator("#dev3dMode").click();await expect(page.locator('[data-build-tool="well"]')).toBeEnabled();await expect(page.locator("#sandboxCounts")).toHaveText("1 pozos · 1 depósitos · 0 tuberías");
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
+ expect(aerialRequests).toEqual([]);
 });

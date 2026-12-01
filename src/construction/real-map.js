@@ -3,8 +3,8 @@ const LAT=41.59,LON=-79.68,HALF=3072,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
 const rad=LAT*Math.PI/180,scale=1/Math.cos(rad),cx=R*LON*Math.PI/180,cy=R*Math.log(Math.tan(Math.PI/4+rad/2)),edge=HALF*scale;
 const left=cx-edge,right=cx+edge,top=cy+edge,bottom=cy-edge;
 const px=x=>(x/W+.5)*N,py=y=>(.5-y/W)*N;
-const ATTR="Oil Creek, Pensilvania · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles · Imagen: USDA NAIP / USGS The National Map";
-export const realMap={height:null,photo:null,attribution:ATTR};
+const ATTR="Oil Creek, Pensilvania · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles";
+export const realMap={height:null,attribution:ATTR};
 let pending=null;
 function image(url){
  return new Promise((resolve,reject)=>{
@@ -34,30 +34,9 @@ async function getElevation(){
  const origin=sample(0,0);
  return (x,z)=>sample(Math.max(-HALF,Math.min(HALF,x)),Math.max(-HALF,Math.min(HALF,z)))-origin;
 }
-async function getPhoto(){
- const size=2048,params=new URLSearchParams({bbox:[left,bottom,right,top].join(","),bboxSR:"3857",imageSR:"3857",size:size+","+size,format:"jpg",f:"image"});
- const ctx=canvas(size,size);
- let img=null;
- try{img=await image(new URL("maps/oilcreek/photo.jpg",document.baseURI).href);}catch{}
- if(!img)try{img=await image("https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?"+params);}catch{}
- if(img)ctx.drawImage(img,0,0,size,size);
- else{
-  // Alternate public NAIP basemap: aligned Web Mercator imagery tiles.
-  const x0=Math.floor(px(left)/256),x1=Math.floor(px(right)/256),y0=Math.floor(py(top)/256),y1=Math.floor(py(bottom)/256);
-  const mosaic=canvas((x1-x0+1)*256,(y1-y0+1)*256),jobs=[];
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push(image("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/"+Z+"/"+y+"/"+x).then(tile=>mosaic.drawImage(tile,(x-x0)*256,(y-y0)*256)));
-  await Promise.all(jobs);
-  ctx.drawImage(mosaic.canvas,px(left)-x0*256,py(top)-y0*256,px(right)-px(left),py(bottom)-py(top),0,0,size,size);
- }
- return {data:ctx.getImageData(0,0,size,size).data,width:size,height:size};
-}
 export function loadRealMap(){
  if(realMap.height)return Promise.resolve(realMap);
  if(pending)return pending;
- pending=Promise.allSettled([getElevation(),getPhoto()]).then(([dem,photo])=>{
-  if(dem.status==="fulfilled"){realMap.height=dem.value;realMap.photo=photo.status==="fulfilled"?photo.value:null;}
-  else{realMap.height=null;realMap.photo=null;}
-  return realMap;
- }).finally(()=>{pending=null;});
+ pending=getElevation().then(height=>{realMap.height=height;return realMap;},()=>{realMap.height=null;return realMap;}).finally(()=>{pending=null;});
  return pending;
 }
