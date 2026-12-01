@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRUDO v0.2.2 — Mapa político</title>
+<style>
+:root{color-scheme:dark;--coal:#101215;--iron:#1c2023;--steel:#30353a;--line:#4c473b;--gold:#e4b75b;--brass:#b38b42;--cream:#f3e7d0;--muted:#b9b3a5}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--coal);color:var(--cream);font:13px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:13px 22px;background:linear-gradient(180deg,#292b2d,#16191b);border-bottom:1px solid #94703a;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:37px;height:37px;border:1px solid #a87d35;border-radius:4px;display:grid;place-items:center;background:linear-gradient(145deg,#352b1e,#171819);color:var(--gold);flex:none}
+.brand-mark svg{width:27px;height:27px}
+h1{font-size:29px;font-weight:850;letter-spacing:7px;line-height:1;color:#eac16d;margin:0}
+header small{display:block;color:#a6a092;font-size:9px;font-weight:650;letter-spacing:1.9px;margin-top:5px}
+.spacer{flex:1}
+button,select,input{font:inherit}
+button,select,input[type=date]{background:linear-gradient(#303437,#24272a);color:var(--cream);border:1px solid #5b5140;border-radius:4px;padding:8px 12px}
+button{cursor:pointer;font-weight:650}
+button:hover:not(:disabled){background:#423827;border-color:var(--gold);color:#ffe3a2}
+button:active:not(:disabled){background:#30271b}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #e8bd6b;outline-offset:2px}
+#plus,#minus{font-size:18px;padding:4px 13px}
+.oilbar{display:flex;align-items:center;gap:12px;padding:8px 22px;background:#222323;border-bottom:2px solid #826537;flex-wrap:wrap;font-size:11px}
+.oilbar strong{color:var(--gold);font-size:11px;letter-spacing:1.15px;text-transform:uppercase}
+.oilbar i{display:inline-block;width:25px;height:13px;border:1px solid #6b5b40;border-radius:2px;background:#cbb587;vertical-align:middle;position:relative;margin-right:5px}
+.oilbar i::after{content:"";position:absolute;left:2px;right:2px;top:5px;border-top:3px solid #151515}
+#oilCount{color:#f2cc83;font-weight:700}
+#oilStatus,#oilUnassigned{color:var(--muted)}
+main{flex:1;min-height:0;position:relative;display:grid;place-items:center;background:#171c20;overflow:hidden}
+canvas{display:block;touch-action:none;cursor:grab;max-width:100%;max-height:100%}
+canvas:active{cursor:grabbing}
+.panel,.oilbox{background:#1b1d1feb;border:1px solid #8e703d;border-top:2px solid #c7a053;border-radius:5px;color:var(--cream)}
+.panel{position:absolute;left:14px;bottom:14px;max-width:calc(100% - 28px);padding:11px 14px;pointer-events:none}
+.panel strong{display:block;margin-bottom:7px;color:#edc77f;font-size:13px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:#cfc5b2}
+.swatch{display:inline-block;width:11px;height:11px;border:1px solid #a69b83;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.oilbox{position:absolute;right:14px;bottom:14px;width:min(365px,calc(100% - 28px));max-height:calc(100% - 28px);display:flex;flex-direction:column;gap:8px;padding:14px;font-size:12px;line-height:1.55}
+.oilbox[hidden],#oilEvidence[hidden],#error[hidden],[hidden]{display:none}
+.oilbox button{align-self:flex-end;padding:3px 9px}
+.oilbox h3{margin:-28px 0 0;padding-right:37px;font-size:18px;color:#efc77a;font-weight:750}
+.oilbox #oilSummary{color:#e1b665;font-weight:650}
+.oilbox #oilList{overflow:auto;max-height:42vh;min-height:0;overscroll-behavior:contain;scrollbar-color:#9c773b #292a29}
+.oilbox article{display:flex;flex-direction:column;padding:9px 0;border-top:1px solid #514738;gap:2px}
+.oilbox article strong{color:#f3e6ce}
+.oilbox small{color:#bcb3a2}
+.oilbox a,footer a{color:#dcb978;text-decoration:none}
+.oilbox a:hover,footer a:hover{text-decoration:underline}
+.oilbox article a{font-size:11px}
+#oilEvidence{background:#30281d;border-left:3px solid #bd944d;padding:8px;color:#efc77a}
+footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 15px;background:#141719;border-top:1px solid #5b4830;font-size:10px;color:#b8b2a7}
+#status{color:#d8b470}
+#zoom,#fps{font:600 11px ui-monospace,monospace;color:#e0c18c}
+#error{position:absolute;inset:0;display:grid;place-content:center;background:#1b1d1f;color:#f1d294;padding:20px;text-align:center}
+@media(max-width:700px){header,.calendar,.oilbar{gap:7px;padding:8px 10px}h1{font-size:23px;letter-spacing:5px}.brand-mark{width:30px;height:30px}.brand-mark svg{width:23px;height:23px}header small{font-size:8px}.calendar strong{font-size:18px}button{padding:6px 8px}.calendar input[type=date]{width:130px}.legend{gap:5px}.panel{padding:8px;bottom:8px;left:8px}.oilbox{bottom:8px;right:8px}.oilbar{font-size:10px}footer{font-size:9px}}
+
+.time-controls{position:absolute;bottom:14px;right:14px;z-index:3;display:flex;align-items:center;gap:9px;padding:5px 7px 5px 11px;background:#1b1d1ff2;border:1px solid #8e703d;border-top:2px solid #c7a053;border-radius:4px;box-shadow:0 2px 6px #0005}
+.time-controls time{font:650 15px ui-monospace,Consolas,monospace;color:#f0c77b;white-space:nowrap;font-variant-numeric:tabular-nums}
+.time-buttons{display:flex;gap:3px}
+.time-buttons button{width:29px;height:27px;padding:0;display:grid;place-items:center;min-width:0;border-radius:3px;color:#dfc184}
+.time-buttons button svg{width:15px;height:15px;fill:currentColor}
+.time-buttons button[aria-pressed=true]{background:linear-gradient(#e4bd70,#b68b3d);color:#211a0e;border-color:#e4c078}
+.oilbox{bottom:62px;max-height:calc(100% - 76px)}
+#borderYear{color:#b9b3a5}
+#retryHistory{font-size:10px;padding:3px 6px}
+@media(max-width:700px){.time-controls{bottom:8px;right:8px;gap:6px;padding:4px 5px 4px 8px}.time-controls time{font-size:13px}.time-buttons button{width:27px;height:25px}.oilbox{bottom:53px;max-height:calc(100% - 65px)}.panel{max-width:calc(100% - 16px);bottom:53px}}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script defer src="./history.js?v=0.2.2"></script>
+<script defer src="./oil.js?v=0.2.2"></script>
+<script defer src="./oil-coverage.js?v=0.2.2"></script>
+<script defer src="./map-v022.js"></script>
+</head>
+<body>
+<header><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1>CRUDO</h1><small>INDUSTRIA PETROLÍFERA · 1866 · v0.2.2</small></div></div><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
+
+<section class="oilbar"><strong>Exploración petrolífera</strong><span><i aria-hidden="true"></i> Frontera negra gruesa: petróleo descubierto o producción documentada</span><span id="oilCount">0 territorios</span><span id="oilUnassigned"></span><span id="oilStatus">Cargando…</span><button id="oilRetry" hidden>Reintentar</button></section>
+<main><canvas id="map" aria-label="Mapa político mundial interactivo" tabindex="0"></canvas>
+<div class="panel"><strong id="selection">Selecciona un territorio</strong><div class="legend"><span><i class="swatch" style="background:#34454e"></i>Agua</span><span><i class="swatch" style="background:#b8b58c"></i>Llanuras</span><span><i class="swatch" style="background:#d9b36b"></i>Desiertos</span><span><i class="swatch" style="background:#978574"></i>Montañas</span><span><i class="swatch" style="background:#d7dcda"></i>Hielo</span></div></div><aside id="oilDetails" class="oilbox" hidden><button id="oilClose" aria-label="Cerrar">×</button><h3 id="oilName"></h3><div id="oilSummary"></div><div id="oilEvidence" hidden></div><div id="oilList" role="list" aria-label="Zonas petrolíferas conocidas"></div><small>Asignación por fronteras históricas y coordenadas aproximadas. Los campos fuera de polígonos pueden asignarse por país documentado. Sin fecha histórica no se muestran.</small></aside><section class="time-controls" aria-label="Control del tiempo"><time id="year" datetime="1866-01-01">01/01/1866</time><div class="time-buttons" role="group" aria-label="Velocidad del tiempo">
+<button id="pause" title="Pausar" aria-label="Pausar" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zm5 0h3v10H9z"/></svg></button>
+<button id="play" title="Normal: 30 días por segundo" aria-label="Velocidad normal: un mes por segundo" aria-pressed="false" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2l9 6-9 6z"/></svg></button>
+<button id="fast" title="Rápido: 90 días por segundo" aria-label="Velocidad rápida: tres meses por segundo" aria-pressed="false" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l7 5-7 5zm7 0l7 5-7 5z"/></svg></button>
+</div></section><div id="error" hidden></div></main>
+<footer><span id="status" role="status">Cargando mapa…</span><span id="borderYear">Cargando fronteras…</span><button id="retryHistory" hidden>Reintentar mapa</button><span id="zoom">Zoom 1×</span><span id="fps">FPS: —</span><span>Arrastra · rueda para zoom · clic para seleccionar</span><span>Datos: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> / US Census / <a href="https://github.com/ucmerced-giscenter/cliopatria" target="_blank" rel="noopener">Cliopatria / UC Merced (CC BY 4.0)</a> / <a href="https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/" target="_blank" rel="noopener">GEM GOGET (CC BY 4.0)</a> / <a href="https://jamescust.com/data/" target="_blank" rel="noopener">Giant Oil and Gas Fields</a> / <a href="https://ourworldindata.org/grapher/oil-production-by-country" target="_blank" rel="noopener">OWID · producción</a></span></footer>
+</body></html>

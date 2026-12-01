@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CRUDO — Mapa político</title>
+<title>CRUDO v0.2.2 — Mapa político</title>
 <style>
 :root{color-scheme:dark;--coal:#101215;--iron:#1c2023;--steel:#30353a;--line:#4c473b;--gold:#e4b75b;--brass:#b38b42;--cream:#f3e7d0;--muted:#b9b3a5}
 *{box-sizing:border-box}
@@ -69,13 +69,13 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fle
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script defer src="./history.js?v=0.2.1"></script>
-<script defer src="./oil.js?v=0.2.1"></script>
-<script defer src="./oil-coverage.js?v=0.2.1"></script>
-<script defer src="./map.js?v=0.2.1-2d"></script>
+<script defer src="./history.js?v=0.2.2"></script>
+<script defer src="./oil.js?v=0.2.2"></script>
+<script defer src="./oil-coverage.js?v=0.2.2"></script>
+<script defer src="./map-v022.js"></script>
 </head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1>CRUDO</h1><small>INDUSTRIA PETROLÍFERA · 1866 · v0.2.1</small></div></div><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
+<header><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1>CRUDO</h1><small>INDUSTRIA PETROLÍFERA · 1866 · v0.2.2</small></div></div><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
 
 <section class="oilbar"><strong>Exploración petrolífera</strong><span><i aria-hidden="true"></i> Frontera negra gruesa: petróleo descubierto o producción documentada</span><span id="oilCount">0 territorios</span><span id="oilUnassigned"></span><span id="oilStatus">Cargando…</span><button id="oilRetry" hidden>Reintentar</button></section>
 <main><canvas id="map" aria-label="Mapa político mundial interactivo" tabindex="0"></canvas>

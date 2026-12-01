@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.2.1
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.2.2
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -64,3 +64,6 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - Se retira la barra superior del calendario. Fecha y tres botones (pausa, normal, rápido) en la esquina inferior derecha; ficha petrolífera encima, estado de fronteras y reintento en el pie.
 - Normal: 30 días/s (mes de juego de 30 días); rápido: 90 días/s. Acumulador de tiempo monotónico con requestAnimationFrame; cada día individual actualiza el calendario y emite crudo:year. No se saltan días en modo rápido. Se conserva la duración real de los meses del calendario gregoriano. No se acumula tiempo con la pestaña oculta ni durante una descarga de fronteras. Pausado al iniciar y al llegar al límite; se detiene ante un error de mapas.
 - Pruebas sintéticas: 30 y 90 avances diarios por segundo, pausa, espera de descarga, sintaxis y correspondencia de IDs. Pendiente comprobación visual en navegador.
+
+## v0.2.2 — Publicación de reloj compacto
+Mismo reloj de v0.2.1 con página alternativa crudo-v022.html y script map-v022.js de nombre único para evitar confusión con archivos antiguos en caché. Se añade .nojekyll para publicación estática. La publicación efectiva en GitHub Pages depende de la configuración y del despliegue del repositorio.
