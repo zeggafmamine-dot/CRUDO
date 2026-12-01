@@ -85,6 +85,79 @@ try{
   const s=base*t.k;
   return [[Math.max(0,-t.x/s),Math.max(0,-t.y/s)],[Math.min(W,(width-t.x)/s),Math.min(H,(height-t.y)/s)]];
  }
+ const OIL=window.CrudoOil;
+ let oilRows=[],oilActive=[],oilYear=null,oilMode="",oilGroups=[],oilSelected=null,oilLoaded=false,oilLoading=false;
+ function refreshOil(force=false){
+  const y=Number(gameDate.slice(0,4)),mode=$("oilMode").value;
+  if(!force&&oilYear===y&&oilMode===mode)return;
+  oilYear=y;oilMode=mode;
+  oilActive=mode==="off"?[]:oilRows.flatMap(a=>{const state=OIL.phase(a,y,mode==="all");return state?[{a,state}]:[];});
+  $("oilCount").textContent=oilActive.length+" / "+oilRows.length+" zonas";
+  if(oilSelected&&!oilActive.some(o=>o.a.id===oilSelected.id)){oilSelected=null;$("oilDetails").hidden=true;}
+  schedule();
+ }
+ function setOilRows(rows){oilRows=rows.map(a=>({...a,xy:projection([a.lon,a.lat])}));refreshOil(true);}
+ async function loadOil(){
+  if(oilLoading)return;
+  oilLoading=true;$("oilRetry").hidden=true;$("oilStatus").textContent="Descargando catálogo GEM…";
+  try{
+   await OIL.load((rows,ok,total)=>{
+    setOilRows(rows);oilLoaded=ok===total;
+    $("oilStatus").textContent=ok===total?"GEM · catálogo cargado":ok?"GEM parcial · "+ok+"/"+total+" fuentes":"Solo referencias históricas locales";
+    $("oilRetry").hidden=oilLoaded;
+   });
+  }catch(err){$("oilStatus").textContent="Catálogo externo no disponible";$("oilRetry").hidden=false;}
+  finally{oilLoading=false;}
+ }
+ function initOil(){
+  setOilRows(OIL.local);$("oilMode").onchange=()=>refreshOil(true);
+  $("oilRetry").onclick=loadOil;loadOil();
+ }
+ function drawOil(c,s){
+  oilGroups=[];
+  if(!oilActive.length)return;
+  const cell=t.k<2?24:t.k<5?17:12,groups=new Map();
+  for(const entry of oilActive){
+   const a=entry.a,x=a.xy[0]*s+t.x,y=a.xy[1]*s+t.y;
+   if(x< -8||y< -8||x>width+8||y>height+8)continue;
+   const key=Math.floor(x/cell)+":"+Math.floor(y/cell);
+   let g=groups.get(key);if(!g){g={x:0,y:0,items:[],rank:0};groups.set(key,g);}
+   g.x+=x;g.y+=y;g.items.push(entry);
+   g.rank=Math.max(g.rank,({exploited:4,historic:4,discovered:3,undated:2,future:1})[entry.state]||0);
+  }
+  c.save();c.textAlign="center";c.textBaseline="middle";c.font="600 10px system-ui";
+  for(const g of groups.values()){
+   const n=g.items.length;g.x/=n;g.y/=n;
+   const r=n===1?4:Math.min(11,6+Math.log2(n)*1.3);g.r=r;
+   c.beginPath();c.arc(g.x,g.y,r,0,Math.PI*2);
+   c.fillStyle=g.rank===4?"#32271d":g.rank===3?"#d18b26":g.rank===2?"#88949c":"#a8b1b8";
+   c.fill();c.strokeStyle="#fff1d2";c.lineWidth=1.1;c.stroke();
+   if(n>1){c.fillStyle="#fff";c.fillText(String(n),g.x,g.y+.2);}
+   oilGroups.push(g);
+  }
+  if(oilSelected){const p=oilSelected.xy;c.strokeStyle="#ffd36a";c.lineWidth=2;c.beginPath();c.arc(p[0]*s+t.x,p[1]*s+t.y,8,0,Math.PI*2);c.stroke();}
+  c.restore();
+ }
+ function showOil(g){
+  const details=$("oilDetails"),select=$("oilPick");
+  select.replaceChildren();
+  for(const e of g.items){const o=document.createElement("option");o.value=e.a.id;o.textContent=e.a.name;select.append(o);}
+  function choose(){
+   const e=g.items.find(x=>x.a.id===select.value)||g.items[0],a=e.a;oilSelected=a;
+   $("oilName").textContent=a.name;
+   $("oilMeta").textContent=(a.country||"País no indicado")+" · "+a.lat.toFixed(2)+"°, "+a.lon.toFixed(2)+"°";
+   $("oilDates").textContent="Descubrimiento: "+(a.discovery??"sin fecha")+" · Inicio de producción: "+(a.start??"sin fecha");
+   $("oilPhase").textContent=({exploited:"Producción iniciada históricamente (sin cierre histórico confirmado)",historic:"Explotación histórica documentada antes del inicio",discovered:"Descubierto · inicio de producción desconocido o posterior",future:"Aún no descubierto según la fecha registrada",undated:"Cronología desconocida"})[e.state];
+   $("oilCurrent").textContent=a.status?"Estado según catálogo actual GEM: "+a.status:"Estado actual no confirmado";
+   const link=$("oilSource");link.textContent=a.source;link.href=a.url;details.hidden=false;schedule();
+  }
+  select.onchange=choose;choose();
+ }
+ function clickOil(p){
+  let best=null,dist=Infinity;
+  for(const g of oilGroups){const d=Math.hypot(p[0]-g.x,p[1]-g.y);if(d<=Math.max(9,g.r+3)&&d<dist){best=g;dist=d;}}
+  if(!best)return false;showOil(best);return true;
+ }
  function drawLabels(c,detail,s){
   const occupied=[];let count=0;
   const sets=detail&&t.k>=3&&!historical?[stateLabels,countryLabels]:[countryLabels];
@@ -117,7 +190,7 @@ try{
   }else drawVectors(ctx,detail,visible(),s);
   if(chosen){ctx.strokeStyle="#ffcf64";ctx.lineWidth=2.5/s;ctx.stroke(chosen.p);}
   ctx.restore();
-  drawLabels(ctx,detail,s);
+  drawLabels(ctx,detail,s);drawOil(ctx,s);
   if(moving){
    if(lastPaint&&now-lastPaint>250){frames=0;lastFPS=now;}
    frames++;if(!lastFPS)lastFPS=now;
@@ -161,7 +234,8 @@ try{
  function at(list,x,y){for(let i=list.length-1;i>=0;i--){const a=list[i];if(x>=a.b[0][0]&&x<=a.b[1][0]&&y>=a.b[0][1]&&y<=a.b[1][1]&&hit.isPointInPath(a.p,x,y))return a;}return null;}
  target.on("click.select",event=>{
   if(!ready||event.defaultPrevented)return;
-  const p=d3.pointer(event,canvas),x=(p[0]-t.x)/(base*t.k),y=(p[1]-t.y)/(base*t.k);
+  const p=d3.pointer(event,canvas);if(clickOil(p))return;oilSelected=null;$("oilDetails").hidden=true;
+  const x=(p[0]-t.x)/(base*t.k),y=(p[1]-t.y)/(base*t.k);
   const st=t.k>=1.6&&!historical?at(states,x,y):null;chosen=st||at(countries,x,y);chosenState=!!st;
   $("selection").textContent=chosen?chosen.n+(chosenState?" · EE. UU.":""):"Selecciona un país o estado";
   schedule();
@@ -180,7 +254,7 @@ try{
  }
  function notify(changed){window.dispatchEvent(new CustomEvent("crudo:year",{detail:{year:+gameDate.slice(0,4),date:gameDate,borderDate:period,bordersChanged:changed}}));}
  function applyDate(value){
-  gameDate=HST.iso(value);controls();notify(false);syncBorders();return true;
+  gameDate=HST.iso(value);controls();refreshOil();notify(false);syncBorders();return true;
  }
  function describe(){
   if(!period)return loadingHistory?"Descargando fronteras históricas":"Fronteras históricas aún no disponibles";
@@ -262,7 +336,7 @@ try{
  countryLabels=sortedLabels(countries,8);
  land=record(topojson.feature(data,data.objects.land),null);
  national=null;
- ready=true;rebuild();schedule();initCalendar();
+ ready=true;rebuild();schedule();initOil();initCalendar();
  $("status").textContent="Base geográfica lista · cargando colores…";
  const [us,regional,geo]=await optional;
  let missing=[];

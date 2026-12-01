@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.6
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.7
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -35,3 +35,10 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - La base física moderna se usa sin fronteras modernas; las áreas sin entidad registrada quedan neutras. No se incluyen estados actuales de EE. UU. como fronteras históricas. Las fuentes pueden omitir o aproximar territorios.
 - El calendario espera el primer mapa y las transiciones descargadas; si falla, muestra error y permite reintentar. No se simulan cambios ficticios.
 - Pruebas de sintaxis y lógica de calendario superadas. Pendiente comprobar respuesta real del servicio y renderizado en navegador.
+
+## v0.1.7 — Yacimientos petrolíferos
+- 31 referencias históricas iniciales, coordenadas aproximadas de la zona y fechas documentadas cuando disponibles. Yenangyaung está documentado antes de 1866, sin año exacto. No son un inventario completo ni pozos individuales.
+- Capa mundial suplementaria a partir de Global Energy Monitor, Global Oil and Gas Extraction Tracker (GOGET), CC BY 4.0, datos interinos públicos consultados 2026-12-01: https://github.com/GlobalEnergyMonitor/goit-ggit-interim-maps . Se consultan los dos GeoJSON de puntos y áreas documentados en trackers/goget/config.js; se conservan campos con petróleo/condensado (incluidos mixtos, no solo gas), y los polígonos se reducen a un centro aproximado de su mayor anillo. La fuente puede cambiar; no se ha descargado ni verificado su catálogo completo en el entorno de desarrollo.
+- Vista histórica por defecto: aparecen a partir del descubrimiento o inicio documentado. Sin fecha no aparecen hasta elegir Todos los registrados. El color oscuro indica que la producción comenzó en el pasado, NO que siga activa; no se inventan años de cierre. Estado de GEM es contemporáneo, mostrado separadamente. No se asigna capacidad ni reservas ficticias.
+- Agrupación espacial de puntos en píxeles de pantalla; se conservan todos los elementos del grupo, seleccionables. Sin modificación de fronteras, reloj o zoom. Se filtra por año solo cuando cambia el año o modo. Si falla el proveedor, los 31 registros locales permanecen y se puede reintentar.
+- Pruebas sintéticas: filtro de combustible y fecha, Ghawar antes y después de descubrimiento, catálogo inicial y sintaxis. Pendiente comprobar renderizado y descargas reales en navegador.
