@@ -2,6 +2,7 @@ import {scenarios,type Scenario} from "../scenarios/catalog.ts";
 import type {WorldController} from "../game/controller.ts";
 import {LocalSaves} from "../saves/local.ts";
 import {el} from "./dom.ts";
+import {mountSandbox} from "./sandbox.ts";
 export function mountMenu(gameReady:Promise<WorldController>){
   const menu=el("startMenu"),picker=el("scenarioMenu"),intro=el("scenarioIntro"),start=el("newGame"),resume=el("resumeGame"),open=el("openMenu"),begin=el("beginScenario");
   const saveButton=el<HTMLButtonElement>("saveGame"),loadButton=el<HTMLButtonElement>("loadGame");
@@ -17,6 +18,8 @@ export function mountMenu(gameReady:Promise<WorldController>){
     try{loadButton.hidden=!(await saves?.load("manual"));}catch{loadButton.hidden=true;}
   }
   function home(){app?.pause();show("home");resume.hidden=!started;saveButton.hidden=!started||!saves;void checkSave();(started?resume:start).focus();}
+  const enterSandbox=mountSandbox(home);
+  el("dev3dMode").onclick=()=>{app?.pause();menu.hidden=true;blockGame(true);void enterSandbox();};
   function pick(){show("picker");el("scenarioGrid").querySelector("button")?.focus();}
   function gameView(){show("game");open.focus();}
   function status(){

@@ -23,3 +23,6 @@ Known limitations: source reconstructions by year, uncertain field dates, offsho
 
 ## Legacy notes
 See [stable README](https://github.com/zeggafmamine-dot/CRUDO/blob/main/README.md) for v0.2.4 and previous versions.
+
+## Laboratorio industrial 3D
+Desde el menú principal: Modo desarrollo 3D. Terreno plano de 192×192 m, cuadrícula 4 m. Pozos de torre, depósitos cilíndricos y tuberías de dos clics. Cámara orbital, borrado y deshacer la última construcción. Las construcciones se conservan al volver al menú durante la sesión, no tras recargar. Modo independiente del calendario y de las partidas históricas. Modelos procedurales originales (sin recursos externos); no simula flujo de petróleo, costes ni producción. WebGPU preferente con fallback WebGL2; pruebas automáticas en Chromium.

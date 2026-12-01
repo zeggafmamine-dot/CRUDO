@@ -23,7 +23,7 @@
     <p class="menu-era">ELIGE TU ÉPOCA. ESCRIBE TU HISTORIA.</p>
     <p class="menu-tagline">Construye tu imperio petrolífero.</p>
     <div class="menu-actions">
-      <button id="newGame" class="menu-primary">Nueva partida</button>
+      <button id="newGame" class="menu-primary">Nueva partida</button><button id="dev3dMode">Modo desarrollo 3D</button>
       <button id="resumeGame" hidden>Continuar partida</button><button id="saveGame" hidden>Guardar partida local</button><button id="loadGame" hidden>Cargar partida local</button><p id="menuNotice" role="status"></p>
     </div>
     <p class="menu-version">CRUDO · v0.3.0 alpha</p>
@@ -34,6 +34,12 @@
 </section>
 <section id="scenarioIntro" class="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="introTitle" hidden>
 <div class="intro-card"><p id="introDate" class="menu-era"></p><h2 id="introTitle"></h2><p id="introEra" class="intro-era"></p><div class="menu-rule"></div><div id="introStory" class="intro-story"></div><div class="intro-goal"><strong>TU DESAFÍO</strong><p id="introChallenge"></p></div><p id="introStatus" class="scenario-sub" role="status">Preparando el mapa histórico…</p><button id="beginScenario" class="menu-primary">Comenzar la partida</button><button id="introBack" class="intro-back">Volver al menú</button></div>
+</section>
+<section id="sandboxScreen" class="sandbox-screen" aria-label="Modo desarrollo 3D" hidden>
+ <div id="sandboxCanvasHost"></div>
+ <div class="sandbox-header"><div><strong>CRUDO / LABORATORIO 3D</strong><small>Terreno industrial · 192 × 192 m · cuadrícula 4 m</small></div><button id="sandboxExit">Volver al menú</button></div>
+ <div class="sandbox-tools" role="group" aria-label="Construcción"><button data-build-tool="well" aria-pressed="true">Pozo</button><button data-build-tool="storage" aria-pressed="false">Almacén</button><button data-build-tool="pipeline" aria-pressed="false">Tubería</button><button data-build-tool="erase" aria-pressed="false">Borrar</button><button data-build-tool="navigate" aria-pressed="false">Navegar</button><button id="sandboxUndo">Deshacer último</button><button id="sandboxResetCamera">Centrar cámara</button></div>
+ <div class="sandbox-hud"><strong id="sandboxCounts">0 pozos · 0 depósitos · 0 tuberías</strong><span id="sandboxStatus" role="status"></span><small>Arrastra: desplazar · botón derecho: girar · rueda: zoom · clic: construir</small><small id="sandboxBackend"></small></div>
 </section>
 <script type="module" src="./src/main.ts"></script>
 </body></html>
