@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRUDO | Earth Engine</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Widgets/widgets.css">
+<script>window.CESIUM_BASE_URL="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/";</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Cesium.js"></script>
+<style>
+*{box-sizing:border-box}html,body,#earth{width:100%;height:100%;margin:0;overflow:hidden}body{font:14px system-ui,sans-serif;background:#061019;color:#edf1f4}#earth{position:absolute;inset:0}.panel{position:absolute;background:rgba(12,21,29,.94);border:1px solid #35444d;border-radius:10px;padding:14px;box-shadow:0 6px 25px #0005}.brand{top:16px;left:16px;width:min(320px,calc(100% - 32px));}.brand h1{font-size:30px;letter-spacing:5px;margin:0;color:#e5b365}.sub{color:#9baab3;font-size:12px;letter-spacing:1px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.stats small{display:block;color:#a3b2bd;margin-bottom:4px}button,input{font:inherit}button{background:#23323c;color:#fff;border:1px solid #465761;border-radius:5px;padding:9px;cursor:pointer}button:hover{background:#40545e}button:disabled{opacity:.5;cursor:wait}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.zoom{position:absolute;right:16px;top:16px;display:grid;gap:6px}.zoom button{font-size:21px;width:42px;height:42px;padding:0}.help{bottom:38px;left:16px;max-width:min(420px,calc(100% - 32px));color:#b4c1c9;font-size:12px}.status{margin-top:9px;line-height:1.5;color:#e5b365;overflow-wrap:anywhere}details{margin-top:12px}summary{cursor:pointer;color:#a3b2bd}input{width:100%;padding:8px;margin:9px 0 6px;color:#fff;background:#101a22;border:1px solid #465761;border-radius:4px}#coords{font-variant-numeric:tabular-nums}button:focus-visible,summary:focus-visible{outline:2px solid #e5b365}#boot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#10222e;padding:20px;border-radius:8px;max-width:90%;z-index:2}#boot[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="earth" aria-label="Globo terrestre interactivo"></div>
+<div id="boot" role="status">Cargando motor geográfico...</div>
+<section class="panel brand">
+<h1>CRUDO</h1><div class="sub">EARTH ENGINE · v0.1.0</div>
+<div class="stats"><div><small>Altitud de cámara</small><strong id="height">—</strong></div><div><small>Escala visual</small><strong id="level">—</strong></div><div style="grid-column:span 2"><small>Ubicación seleccionada</small><strong id="coords">Ninguna</strong></div></div>
+<div class="buttons"><button data-view="planet">Planeta</button><button data-view="continent">Continente</button><button data-view="region">Región</button><button data-view="local">Local</button></div>
+<details><summary>Relieve e imagen de alta resolución</summary><p class="sub">Opcional: token propio de Cesium ion con permiso de lectura para terreno e imagen. No se guarda.</p><input id="token" type="password" placeholder="Token Cesium ion" autocomplete="off" aria-label="Token Cesium ion"><button id="activate">Activar detalle</button></details>
+<div id="status" class="status" aria-live="polite">Mapa base Natural Earth II</div>
+</section>
+<nav class="zoom" aria-label="Controles de zoom"><button id="plus" aria-label="Acercar">+</button><button id="minus" aria-label="Alejar">−</button><button id="north" aria-label="Orientar al norte">N</button></nav>
+<div class="panel help">Arrastra para girar · rueda para zoom · botón central para inclinar · clic para seleccionar un lugar. Los niveles de zoom no cambian de mapa.</div>
+<script>
+(async function init(){
+ const $=id=>document.getElementById(id);
+ const status=msg=>{$("status").textContent=msg;};
+ try{
+ if(!window.Cesium)throw new Error("No se pudo descargar CesiumJS.");
+ const C=window.Cesium;
+ const base=await C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl("Assets/Textures/NaturalEarthII"),{credit:"Natural Earth II"});
+ const viewer=new C.Viewer("earth",{baseLayer:new C.ImageryLayer(base),baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,infoBox:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,terrainProvider:new C.EllipsoidTerrainProvider()});
+ const scene=viewer.scene;
+ scene.globe.maximumScreenSpaceError=2;
+ scene.globe.depthTestAgainstTerrain=true;
+ scene.screenSpaceCameraController.minimumZoomDistance=15;
+ scene.screenSpaceCameraController.maximumZoomDistance=40000000;
+ scene.screenSpaceCameraController.enableCollisionDetection=true;
+ viewer.resolutionScale=Math.min(1,1.5/(window.devicePixelRatio||1));
+ let selected=null,marker=null;
+ const presets={planet:22000000,continent:3500000,region:160000,local:900};
+ function groundCenter(){
+  const center=new C.Cartesian2(scene.canvas.clientWidth/2,scene.canvas.clientHeight/2);
+  const ray=viewer.camera.getPickRay(center);
+  const point=ray&&scene.globe.pick(ray,scene);
+  return point?C.Cartographic.fromCartesian(point):viewer.camera.positionCartographic;
+ }
+ function fly(height,useSelected=true){
+  const at=(useSelected&&selected)||groundCenter();
+  const terrain=scene.globe.getHeight(at)||0;
+  viewer.camera.flyTo({destination:C.Cartesian3.fromRadians(at.longitude,at.latitude,Math.max(0,terrain)+height),orientation:{heading:0,pitch:-Math.PI/2,roll:0},duration:1.5});
+ }
+ viewer.camera.setView({destination:C.Cartesian3.fromDegrees(5,25,22000000),orientation:{heading:0,pitch:-Math.PI/2,roll:0}});
+ function hud(){
+  const h=viewer.camera.positionCartographic.height;
+  $("height").textContent=h>=1000?(h/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km":Math.round(h)+" m";
+  $("level").textContent=h>7000000?"Planetaria":h>1000000?"Continental":h>10000?"Regional":"Local";
+ }
+ scene.postRender.addEventListener(hud);hud();
+ document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>fly(presets[b.dataset.view]));
+ $("plus").onclick=()=>fly(Math.max(30,viewer.camera.positionCartographic.height/2),false);
+ $("minus").onclick=()=>fly(Math.min(35000000,viewer.camera.positionCartographic.height*2),false);
+ $("north").onclick=()=>fly(Math.max(30,viewer.camera.positionCartographic.height),false);
+ const handler=new C.ScreenSpaceEventHandler(scene.canvas);
+ handler.setInputAction(e=>{
+  const ray=viewer.camera.getPickRay(e.position);
+  const p=ray&&scene.globe.pick(ray,scene);
+  if(!p)return;
+  selected=C.Cartographic.fromCartesian(p);
+  const lon=C.Math.toDegrees(selected.longitude),lat=C.Math.toDegrees(selected.latitude);
+  $("coords").textContent=lat.toFixed(5)+"°, "+lon.toFixed(5)+"°";
+  if(marker)viewer.entities.remove(marker);
+  marker=viewer.entities.add({position:C.Cartesian3.fromRadians(selected.longitude,selected.latitude),point:{pixelSize:10,color:C.Color.ORANGE,outlineColor:C.Color.BLACK,outlineWidth:2,heightReference:C.HeightReference.CLAMP_TO_GROUND},label:{text:"Ubicación seleccionada",font:"12px sans-serif",pixelOffset:new C.Cartesian2(0,-18),heightReference:C.HeightReference.CLAMP_TO_GROUND,showBackground:true}});
+  scene.requestRender();
+ },C.ScreenSpaceEventType.LEFT_CLICK);
+ let detailLayer=null;
+ $("activate").onclick=async()=>{
+  const token=$("token").value.trim();
+  if(!token){status("Introduce un token de Cesium ion.");return;}
+  $("activate").disabled=true;
+  status("Solicitando datos de detalle...");
+  try{
+   C.Ion.defaultAccessToken=token;
+   const [terrain,imagery]=await Promise.all([C.createWorldTerrainAsync(),C.IonImageryProvider.fromAssetId(2)]);
+   const next=viewer.imageryLayers.addImageryProvider(imagery);
+   if(detailLayer)viewer.imageryLayers.remove(detailLayer,true);
+   detailLayer=next;
+   viewer.terrainProvider=terrain;
+   $("token").value="";
+   status("Relieve e imagen de detalle activados (Cesium ion).");
+   scene.requestRender();
+  }catch(err){status("No se pudo activar el detalle. Comprueba el token y sus permisos.");console.error(err);}
+  finally{$("activate").disabled=false;}
+ };
+ $("boot").hidden=true;
+ }catch(err){$("boot").textContent="Error de inicio: "+err.message;console.error(err);}
+})();
+</script>
+</body>
+</html>
