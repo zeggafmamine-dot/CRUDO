@@ -15,3 +15,5 @@ Fixed 6144 × 6144 m map centered at 41.59° N, 79.68° W. Elevations: Mapzen/AW
 
 ## Second map — McCamey, Texas (Permian Basin)
 Extent 6144 × 6144 m centered at 31.10° N, 102.21° W, using the same DEM sources, fixed mesh and elevation attribution as Oil Creek. Desert Cracked Soil by Lucas Anton Gomez / 3DTexel, CC0 1.0: https://3dtexel.com/product/4131/ ; public albedo preview https://3dtexel.com/wp-content/uploads/2025/02/Desert_Cracked_Soil_1K_BaseColor.webp . Downsampled luminance with an arid palette. The full archive is not included. DEM cache is separate by map; if unavailable a distinct procedural landscape is used. Constructions are independent per map in the current session.
+
+The Desert Cracked Soil public albedo URL returned HTTP 404 in CI. McCamey therefore falls back to the already cached CC0 Small Rock Grass luminance detail with the desert palette, then procedural detail if necessary. The original cracked-soil material requires an accessible licensed file before it can be used.

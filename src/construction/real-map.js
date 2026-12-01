@@ -2,7 +2,7 @@
 const HALF=3072,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
 export const SANDBOX_MAPS={
  oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Small Rock Grass"},
- permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Desert Cracked Soil"}
+ permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Desert Cracked Soil / Small Rock Grass (respaldo)"}
 };
 const px=x=>(x/W+.5)*N,py=y=>(.5-y/W)*N;
 const attribution=id=>SANDBOX_MAPS[id].title+" · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles";

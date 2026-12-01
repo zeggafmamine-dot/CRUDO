@@ -31,7 +31,7 @@ function groundTexture(onReady:()=>void){
  const desert=realMap.id==="permian";
  const file=desert?"desert-cracked-soil.webp":"grass-rocky-ground.webp";
  const preview=desert?"https://3dtexel.com/wp-content/uploads/2025/02/Desert_Cracked_Soil_1K_BaseColor.webp":groundPreview;
- load(new URL("textures/3dtexel/"+file,document.baseURI).href,()=>load(preview));
+ load(new URL("textures/3dtexel/"+file,document.baseURI).href,()=>load(preview,desert?()=>load(new URL("textures/3dtexel/grass-rocky-ground.webp",document.baseURI).href,()=>load(groundPreview)):undefined));
  return t;
 }
 // Fixed visual resolution: geometry is created once, never changed by zoom or pan.

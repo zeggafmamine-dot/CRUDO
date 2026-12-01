@@ -21,7 +21,7 @@ export function mountMenu(gameReady:Promise<WorldController>){
   }
   function home(){app?.pause();show("home");resume.hidden=!started;saveButton.hidden=!started||!saves;void checkSave();(started?resume:start).focus();}
   const enterSandbox=mountSandbox(home);
-  el("dev3dMode").onclick=()=>{app?.pause();show("maps");mapPicker.querySelector("button[data-sandbox-map]")?.focus();};
+  el("dev3dMode").onclick=()=>{app?.pause();show("maps");mapPicker.querySelector<HTMLButtonElement>("button[data-sandbox-map]")?.focus();};
   el("sandboxMapBack").onclick=home;
   for(const button of mapPicker.querySelectorAll<HTMLButtonElement>("[data-sandbox-map]"))button.onclick=()=>{show("sandbox");void enterSandbox(button.dataset.sandboxMap as SandboxMapId);};
   function pick(){show("picker");el("scenarioGrid").querySelector("button")?.focus();}
