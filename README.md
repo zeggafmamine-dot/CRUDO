@@ -31,3 +31,5 @@ Validación del laboratorio: [CI 46721298898](https://github.com/zeggafmamine-do
 
 ### Terreno ampliado
 Mapa procedural de 1024×1024 m (64 regiones de 128 m), relieve de colinas, colores de vegetación/tierra/roca según altura, cuadrícula 4 m oculta por defecto y conmutable. Selección por intersección con malla real, cimientos nivelados y tuberías ajustadas al perfil; edificios rechazados si pendiente excesiva. Cámara ampliada. Sin datos externos.
+
+Validación del terreno ampliado: [CI 46722608691](https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46722608691), compilación y prueba interactiva de navegador superadas. Vista previa independiente: https://zeggafmamine-dot.github.io/CRUDO/preview/v0.3.0-terrain/ (evaluación no comercial).
