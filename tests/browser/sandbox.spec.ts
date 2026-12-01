@@ -2,6 +2,11 @@ import {test,expect} from "@playwright/test";
 test("construction sandbox places well, tank, pipe and preserves session",async({page})=>{
  await page.route("https://cdn.jsdelivr.net/**",r=>r.fulfill({status:503,body:"offline"}));
  await page.route("https://raw.githubusercontent.com/GlobalEnergyMonitor/**",r=>r.fulfill({status:503,body:"offline"}));
+ // This test checks deterministic fallback construction; geographic service tests are separate.
+ await page.route("**/maps/oilcreek/**",r=>r.fulfill({status:404,body:"offline"}));
+ await page.route("https://s3.amazonaws.com/elevation-tiles-prod/**",r=>r.fulfill({status:503,body:"offline"}));
+ await page.route("https://imagery.nationalmap.gov/**",r=>r.fulfill({status:503,body:"offline"}));
+ await page.route("https://basemap.nationalmap.gov/**",r=>r.fulfill({status:503,body:"offline"}));
  await page.goto("/?gpu=webgl");
  await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
  await expect(page.locator(".sandbox-header")).toContainText("6.144 × 6.144 m");
