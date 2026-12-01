@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.7
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.8
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -42,3 +42,9 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - Vista histórica por defecto: aparecen a partir del descubrimiento o inicio documentado. Sin fecha no aparecen hasta elegir Todos los registrados. El color oscuro indica que la producción comenzó en el pasado, NO que siga activa; no se inventan años de cierre. Estado de GEM es contemporáneo, mostrado separadamente. No se asigna capacidad ni reservas ficticias.
 - Agrupación espacial de puntos en píxeles de pantalla; se conservan todos los elementos del grupo, seleccionables. Sin modificación de fronteras, reloj o zoom. Se filtra por año solo cuando cambia el año o modo. Si falla el proveedor, los 31 registros locales permanecen y se puede reintentar.
 - Pruebas sintéticas: filtro de combustible y fecha, Ghawar antes y después de descubrimiento, catálogo inicial y sintaxis. Pendiente comprobar renderizado y descargas reales en navegador.
+
+## v0.1.8 — Fronteras petrolíferas
+- Se eliminan todos los marcadores visibles y el modo de ver descubrimientos futuros. Una frontera negra de 2,8 px señala un territorio con al menos un descubrimiento registrado hasta el año de juego. Se agrupan las partes de una entidad por su nombre en la reconstrucción de Cliopatria; los registros sin nombre se mantienen separados. El color de relleno no cambia salvo el resaltado de selección.
+- Asignación por coordenadas proyectadas y punto dentro de polígonos (no por país moderno de GEM). Índice espacial, caché de asignaciones por mapa y catálogo, recálculo cuando cambia el año o las fronteras. En solapamientos se usa el territorio superior en el orden de dibujo. Al cambiar las fronteras se conserva la posición geográfica seleccionada, si sigue dentro de un territorio.
+- La lista del territorio muestra solamente descubrimientos conocidos hasta ese año, con fecha de descubrimiento y producción ya iniciada si se conocen. Los datos no fechados se excluyen. No se muestran fechas futuras ni el estado contemporáneo de GEM en años antiguos. Los campos marítimos sin polígono político y los puntos fuera de polígonos quedan sin asignar; se muestra su número, sin inventar soberanía marítima histórica. La asignación depende de la precisión de las fuentes y puede contener errores cerca de fronteras.
+- Se mantiene la caché gráfica original, con las fronteras petrolíferas como una capa vectorial separada (no se recalcula la asignación al mover la cámara). No se altera el calendario ni se añade producción simulada.
