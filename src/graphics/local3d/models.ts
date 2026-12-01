@@ -1,6 +1,8 @@
 import * as THREE from "three/webgpu";
-import type {Entity,Point} from "../../construction/sandbox.ts";
-import {footprint,heightAt,routePoints} from "../../construction/terrain.ts";
+import {buildingFootprint,type Entity,type Point} from "../../construction/sandbox.ts";
+import {buildingSpec,normalizeLevel,type BuildingSpec} from "../../construction/buildings.ts";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import {heightAt,routePoints} from "../../construction/terrain.ts";
 const steel="#495155",gold="#c79b42",dark="#25292b",silver="#b7b9b3";
 function mat(color:string,metalness=.35){return new THREE.MeshStandardMaterial({color,metalness,roughness:.72});}
 function box(root:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,color:string){
@@ -14,30 +16,101 @@ function beam(root:THREE.Group,a:THREE.Vector3,b:THREE.Vector3,r:number,color:st
  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),mat(color));
  m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());root.add(m);
 }
-function well(root:THREE.Group){
- box(root,7,.35,7,0,.175,0,steel);
- const bottom=[[-2.5,-2.5],[2.5,-2.5],[2.5,2.5],[-2.5,2.5]];
- const top=bottom.map(([x,z])=>[x*.22,z*.22]);
- for(let i=0;i<4;i++){
-  const [x,z]=bottom[i],[tx,tz]=top[i];
-  beam(root,new THREE.Vector3(x,.4,z),new THREE.Vector3(tx,12,tz),.17,gold);
-  for(let j=0;j<3;j++){
-   const h=.4+j*3.86,h2=h+3.86;
-   const v=(k:number,t:number)=>new THREE.Vector3(bottom[k][0]+(top[k][0]-bottom[k][0])*t,h+(t-j/3)*11.58,bottom[k][1]+(top[k][1]-bottom[k][1])*t);
-   const p=v(i,j/3),q=v((i+1)%4,j/3),a=v(i,(j+1)/3),b=v((i+1)%4,(j+1)/3);a.y=h2;b.y=h2;
-   beam(root,p,q,.11,steel);beam(root,p,b,.09,gold);beam(root,q,a,.09,gold);
-  }
- }
- box(root,2,.4,2,0,12,0,gold);cylinder(root,.3,.3,2,0,1,0,silver);box(root,2.4,.7,1.5,2,.7,0,dark);
+const red="#984f37",concrete="#77736a",blue="#617b85";
+const v=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
+function local(root:THREE.Group,x:number,z:number){const g=new THREE.Group();g.position.set(x,.35,z);root.add(g);return g;}
+function head(root:THREE.Group,s=1){
+ cylinder(root,.7*s,.85*s,.35,0,.175,0,steel,12);
+ cylinder(root,.35*s,.44*s,2.1*s,0,1.05*s,0,silver,12);
+ cylinder(root,.62*s,.62*s,.24*s,0,1.8*s,0,red,12);
+ beam(root,v(-1.3*s,1.8*s,0),v(1.3*s,1.8*s,0),.24*s,steel);
+ for(const x of [-1.25,1.25]){cylinder(root,.35*s,.35*s,.24*s,x*s,2.05*s,0,gold,12);beam(root,v(x*s,1.8*s,0),v(x*s,2.15*s,0),.12*s,silver);}
+ beam(root,v(0,.65*s,0),v(0,.65*s,2*s),.16*s,dark);
 }
-function tank(root:THREE.Group){
- cylinder(root,5.5,5.5,.4,0,.2,0,steel);
- cylinder(root,4.7,4.7,6,0,3.4,0,silver,32);
- cylinder(root,0.3,4.8,1.1,0,6.95,0,steel,32);
- for(const y of [.65,2.5,4.5,6.3])cylinder(root,4.83,4.83,.12,0,y,0,steel,32);
- box(root,.2,6,.25,4.8,3.2,-.55,gold);box(root,.2,6,.25,4.8,3.2,.55,gold);
- for(let y=.6;y<6.4;y+=.6)box(root,.18,.12,1.2,4.8,y,0,gold);
- cylinder(root,.3,.3,.6,0,7.8,0,gold);
+function pump(root:THREE.Group,s=1){
+ box(root,6*s,.28,3.8*s,0,.14,0,steel);
+ for(const z of [-1.25,1.25]){beam(root,v(-1.6*s,.3,z*s),v(0,4.4*s,0),.15*s,steel);beam(root,v(1.6*s,.3,z*s),v(0,4.4*s,0),.15*s,steel);}
+ const arm=box(root,6*s,.47*s,.66*s,0,4.5*s,0,gold);arm.rotation.z=.12;
+ const nose=box(root,1.1*s,1.65*s,.8*s,2.65*s,4.55*s,0,gold);nose.rotation.z=-.22;
+ beam(root,v(2.85*s,.4,0),v(2.85*s,4.1*s,0),.075*s,silver);
+ cylinder(root,.75*s,.75*s,.5*s,-2*s,1.3*s,0,red,16).rotation.x=Math.PI/2;
+ beam(root,v(-2*s,1.3*s,0),v(-2.6*s,4.15*s,0),.13*s,steel);
+ box(root,1.45*s,.9*s,1.2*s,-2.1*s,.65*s,1.1*s,blue);
+}
+function derrick(root:THREE.Group,h:number,w:number){
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+ const at=(i:number,t:number)=>v(corners[i][0]*w/2*(1-.78*t),.25+h*t,corners[i][1]*w/2*(1-.78*t));
+ for(let i=0;i<4;i++){beam(root,at(i,0),at(i,1),.16,gold);
+ for(let j=0;j<4;j++){const a=j/4,b=(j+1)/4,k=(i+1)%4;beam(root,at(i,a),at(k,a),.10,steel);beam(root,at(i,a),at(k,b),.085,gold);beam(root,at(k,a),at(i,b),.085,gold);}}
+ box(root,w*.28,.35,w*.28,0,h+.25,0,gold);head(root,.8);
+}
+function manifold(root:THREE.Group,xs:number[],z:number){
+ if(!xs.length)return;const lo=Math.min(...xs),hi=Math.max(...xs);
+ beam(root,v(lo-1,.85,z),v(hi+1,.85,z),.24,dark);
+ for(const x of xs){cylinder(root,.30,.30,.34,x,1.05,z,red,12);box(root,.8,.25,.8,x,.15,z,steel);}
+}
+function well(root:THREE.Group,level:number,s:BuildingSpec){
+ box(root,s.width-.5,.35,s.depth-.5,0,.175,0,concrete);
+ if(level===1){head(local(root,0,0));return;}
+ if(level===2){head(local(root,-2,0),1.25);box(root,3,1.6,2.5,3,1.15,0,blue);beam(root,v(-2,.8,2),v(4,.8,2),.2,dark);return;}
+ if(level===3||level===4){pump(local(root,level===3?0:-3,0),level===3?1:1.55);if(level===4){head(local(root,5,0));manifold(root,[-3,5],4);}return;}
+ if(level===5){derrick(local(root,-5,0),13,7);pump(local(root,5,0),1.1);manifold(root,[-5,5],5);return;}
+ const layouts:Record<number,number[][]>={
+ 6:[[-6,0,1],[6,0,1]],
+ 7:[[-10,0,1],[0,0,0],[10,0,1]],
+ 8:[[-13,-5,2],[0,-5,1],[13,-5,2],[-7,6,1],[7,6,1]],
+ 9:[[-15,-7,2],[0,-7,1],[15,-7,2],[-10,8,1],[10,8,1]],
+ 10:[[-21,-10,2],[-7,-10,1],[7,-10,2],[21,-10,1],[-21,9,1],[-7,9,2],[7,9,1],[21,9,2]]
+ };
+ const layout=layouts[level]!;
+ for(const [x,z,k] of layout){const g=local(root,x,z);if(k===2)derrick(g,level===10?19:15,7);else if(k===1)pump(g,level>=9?1.4:1.15);else head(g,1.25);}
+ const rows=[...new Set(layout.map(p=>p[1]))];for(const z of rows){const xs=layout.filter(p=>p[1]===z).map(p=>p[0]);const mz=z+4.5;manifold(root,xs,mz);for(const x of xs)beam(root,v(x,.85,z+1.5),v(x,.85,mz),.18,steel);}
+ if(rows.length>1)beam(root,v(s.width/2-3,.85,rows[0]+4.5),v(s.width/2-3,.85,rows[1]+4.5),.23,dark);
+ box(root,Math.min(6,s.width/4),2.1,3,s.width/2-4,1.4,-s.depth/2+3,blue);
+}
+function tank(root:THREE.Group,r:number,h:number,ladder=true){
+ cylinder(root,r+.25,r+.25,.32,0,.16,0,steel,24);
+ cylinder(root,r,r,h,0,.32+h/2,0,silver,24);
+ cylinder(root,.32,r+.06,.65,0,.32+h+.325,0,steel,24);
+ for(const y of [.5,h*.48,h-.05])cylinder(root,r+.07,r+.07,.11,0,.32+y,0,steel,24);
+ if(ladder){for(const z of [-.42,.42])box(root,.12,h,.12,r+.12,.32+h/2,z,gold);
+ for(let y=.5;y<h;y+=.65)box(root,.12,.09,.9,r+.12,.32+y,0,gold);}
+ cylinder(root,.22,.22,.45,0,h+1.1,0,gold,12);
+}
+function storage(root:THREE.Group,level:number,s:BuildingSpec){
+ box(root,s.width-.4,.35,s.depth-.4,0,.175,0,concrete);
+ const layouts:Record<number,number[][]>={
+ 1:[[0,0,4.7,6]],2:[[0,0,6.1,9]],3:[[-5.7,0,4.5,6],[5.7,0,4.5,6]],
+ 4:[[-7,-3,4.3,6],[7,-3,4.3,6],[0,4.6,3.9,5.4]],
+ 5:[[-9,-4,5.4,8],[9,-4,5.4,8],[0,5.6,5.2,9]],
+ 6:[[-9,-7,6,10],[9,-7,6,10],[-9,7,5.2,8],[9,7,5.2,8]],
+ 7:[[-12,-7,6.5,11],[0,-7,4.8,8],[12,-7,6.5,11],[-8,8,6,10],[8,8,6,10]],
+ 8:[[-15,-9,6.7,12],[0,-9,6.7,12],[15,-9,6.7,12],[-15,9,5.6,9],[0,9,5.6,9],[15,9,5.6,9]],
+ 9:[[-21,-10,6.8,12],[-7,-10,6.3,11],[7,-10,6.3,11],[21,-10,6.8,12],[-21,10,6,10],[-7,10,5.8,10],[7,10,5.8,10],[21,10,6,10]],
+ 10:[[-27,-12,6.8,15],[-13.5,-12,6.2,13],[0,-12,6.2,13],[13.5,-12,6.2,13],[27,-12,6.8,15],[-27,12,6.5,12],[-13.5,12,6,11],[0,12,6,11],[13.5,12,6,11],[27,12,6.5,12]]
+ };
+ const layout=layouts[level]!;
+ for(const [x,z,r,h] of layout){tank(local(root,x,z),r,h);if(level>1){const side=z<0?1:-1;beam(root,v(x,.95,z+side*r),v(x,.95,z+side*(r+1)),.18,red);}}
+ if(level>1){
+ const lo=-s.width/2+1.2,hi=s.width/2-1.2;
+ if(level<=5){const z=s.depth/2-1.2;beam(root,v(lo,.8,z),v(hi,.8,z),.22,dark);
+ for(const [x,tz,r] of layout)beam(root,v(x,.8,tz+r),v(x,.8,z),.18,steel);}
+ else{beam(root,v(lo,.8,0),v(hi,.8,0),.25,dark);for(const [x,z,r] of layout){beam(root,v(x,.8,z-Math.sign(z)*r),v(x,.8,0),.18,steel);cylinder(root,.32,.32,.25,x,.99,0,red,12);}}
+ }
+}
+// Merge static building parts by material to avoid hundreds of draw calls at high levels.
+function batch(root:THREE.Group){
+ root.updateMatrixWorld(true);
+ const groups=new Map<string,THREE.Mesh[]>();
+ root.traverse(o=>{if(o instanceof THREE.Mesh&&o.material instanceof THREE.MeshStandardMaterial){const key=o.material.color.getHexString()+":"+o.material.metalness+":"+o.material.roughness;const a=groups.get(key)??[];a.push(o);groups.set(key,a);}});
+ for(const meshes of groups.values()){
+  if(meshes.length<2)continue;
+  const copies=meshes.map(m=>{const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();g.applyMatrix4(m.matrixWorld);return g;});
+  const merged=mergeGeometries(copies);for(const g of copies)g.dispose();if(!merged)continue;
+  const material=meshes[0].material as THREE.MeshStandardMaterial;
+  for(const m of meshes){m.removeFromParent();m.geometry.dispose();if(m.material!==material)(m.material as THREE.Material).dispose();}
+  merged.computeBoundingSphere();root.add(new THREE.Mesh(merged,material));
+ }
 }
 function pipe(root:THREE.Group,from:Point,to:Point){
  const points=routePoints(from,to).map(p=>new THREE.Vector3(p.x,p.y,p.z));
@@ -54,10 +127,11 @@ export function model(entity:Entity):THREE.Group{
  const root=new THREE.Group();
  if(entity.kind==="pipeline")pipe(root,entity.from,entity.to);
  else{
-  const {x,z}=entity.at,r=entity.kind==="well"?4:6,f=footprint(x,z,r);
-  if(entity.kind==="well")well(root);else tank(root);
-  root.position.set(x,f.max+.06,z);
-  if(f.range>.10){const h=f.range+.25;if(entity.kind==="well")box(root,7.2,h,7.2,0,-h/2,0,"#706a5a");else cylinder(root,5.5,5.5,h,0,-h/2,0,"#706a5a");}
+  const {x,z}=entity.at,level=normalizeLevel(entity.level),s=buildingSpec(entity.kind,level),f=buildingFootprint(entity.at,entity.kind,level);
+  if(entity.kind==="well")well(root,level,s);else storage(root,level,s);
+  if(f.range>.10){const h=f.range+.25;box(root,s.width-.35,h,s.depth-.35,0,-h/2,0,"#706a5a");}
+  batch(root);root.position.set(x,f.max+.06,z);
+  root.userData.level=level;
  }
  root.userData.id=entity.id;return root;
 }

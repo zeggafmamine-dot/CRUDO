@@ -55,3 +55,6 @@ La rueda modifica una distancia objetivo logarítmica; la cámara se aproxima gr
 
 ### Tercer mapa: Santa Paula, California
 Zona petrolífera montañosa, 3.072 × 3.072 m, barrancos y pendientes pronunciadas, textura Rock With Lichen CC0. Relieve geográfico si está disponible; alternativa sintética de montaña identificada. Construcciones independientes y mismas herramientas. El selector contiene tres mapas y mantiene el zoom suavizado.
+
+### 20 modelos de construcción
+Pozo y Almacén disponen de diez niveles cada uno, elegibles directamente antes de colocar. Modelos 3D originales, desde cabezal y tanque hasta campo de pozos y macroparque de tanques; huellas rectangulares crecientes, comprobación de solapes y pendiente, contorno de colocación. No refinerías ni fábricas. El nivel es visual, sin producción ni costes todavía.

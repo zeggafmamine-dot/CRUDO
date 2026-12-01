@@ -1,16 +1,26 @@
-import {GRID,HALF,footprint} from "./terrain.ts";
+import {GRID,HALF,heightAt} from "./terrain.ts";
+import {buildingSpec,type BuildingKind} from "./buildings.ts";
 export {GRID,HALF};
 export type Point={x:number;z:number};
-export type Building={id:string;kind:"well"|"storage";at:Point};
+export type Building={id:string;kind:BuildingKind;at:Point;level?:number};
 export type Pipe={id:string;kind:"pipeline";from:Point;to:Point};
 export type Entity=Building|Pipe;
 export type Tool="well"|"storage"|"pipeline"|"erase"|"navigate";
 export const same=(a:Point,b:Point)=>a.x===b.x&&a.z===b.z;
 export function snap(p:Point):Point{return {x:Math.round(p.x/GRID)*GRID,z:Math.round(p.z/GRID)*GRID};}
 export function inside(p:Point,margin=0):boolean{return Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=HALF-margin&&Math.abs(p.z)<=HALF-margin;}
-export function radius(kind:Building["kind"]):number{return kind==="well"?4:6;}
-export function canPlace(entities:Entity[],kind:Building["kind"],at:Point):boolean{
- return inside(at,radius(kind))&&footprint(at.x,at.z,radius(kind)).range<=2.4&&!entities.some(e=>e.kind!=="pipeline"&&Math.hypot(e.at.x-at.x,e.at.z-at.z)<radius(e.kind)+radius(kind));
+export function radius(kind:BuildingKind,level=1):number{const s=buildingSpec(kind,level);return Math.max(s.width,s.depth)/2;}
+export function buildingFootprint(at:Point,kind:BuildingKind,level=1){
+ const s=buildingSpec(kind,level),nx=Math.ceil(s.width/4),nz=Math.ceil(s.depth/4);
+ let min=Infinity,max=-Infinity;
+ for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const h=heightAt(at.x+s.width*(i/nx-.5),at.z+s.depth*(j/nz-.5));min=Math.min(min,h);max=Math.max(max,h);}
+ return {min,max,range:max-min};
+}
+export function canPlace(entities:Entity[],kind:BuildingKind,at:Point,level=1):boolean{
+ const s=buildingSpec(kind,level);
+ if(!inside(at)||Math.abs(at.x)+s.width/2>HALF||Math.abs(at.z)+s.depth/2>HALF)return false;
+ if(entities.some(e=>{if(e.kind==="pipeline")return false;const b=buildingSpec(e.kind,e.level);return Math.abs(e.at.x-at.x)<(b.width+s.width)/2&&Math.abs(e.at.z-at.z)<(b.depth+s.depth)/2;}))return false;
+ return buildingFootprint(at,kind,level).range<=Math.max(2.4,Math.min(6,Math.min(s.width,s.depth)*.12));
 }
 export function canPipe(entities:Entity[],from:Point,to:Point):boolean{
  return inside(from)&&inside(to)&&!same(from,to)&&!entities.some(e=>e.kind==="pipeline"&&((same(e.from,from)&&same(e.to,to))||(same(e.from,to)&&same(e.to,from))));
@@ -18,5 +28,6 @@ export function canPipe(entities:Entity[],from:Point,to:Point):boolean{
 export function counts(entities:Entity[]){return {well:entities.filter(e=>e.kind==="well").length,storage:entities.filter(e=>e.kind==="storage").length,pipeline:entities.filter(e=>e.kind==="pipeline").length};}
 export function endpoint(entities:Entity[],p:Point):Point{
  const nearest=entities.filter((e):e is Building=>e.kind!=="pipeline").map(e=>({e,d:Math.hypot(e.at.x-p.x,e.at.z-p.z)})).sort((a,b)=>a.d-b.d)[0];
- return nearest&&nearest.d<=radius(nearest.e.kind)?{...nearest.e.at}:snap(p);
+ const hit=entities.filter((e):e is Building=>e.kind!=="pipeline").find(e=>{const s=buildingSpec(e.kind,e.level);return Math.abs(p.x-e.at.x)<=s.width/2&&Math.abs(p.z-e.at.z)<=s.depth/2;});
+ return hit?{...hit.at}:nearest&&nearest.d<=radius(nearest.e.kind,nearest.e.level)?{...nearest.e.at}:snap(p);
 }

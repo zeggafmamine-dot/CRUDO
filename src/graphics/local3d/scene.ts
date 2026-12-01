@@ -1,7 +1,8 @@
 import * as THREE from "three/webgpu";
 import {loadRealMap,realMap,SANDBOX_MAPS,type SandboxMapId} from "../../construction/real-map.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
-import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,type Point,type Entity,type Tool} from "../../construction/sandbox.ts";
+import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,buildingFootprint,type Point,type Entity,type Tool} from "../../construction/sandbox.ts";
+import {buildingSpec,normalizeLevel} from "../../construction/buildings.ts";
 import {model,disposeObject} from "./models.ts";
 import {createTerrain} from "./terrain.ts";
 import {heightAt,routePoints} from "../../construction/terrain.ts";
@@ -14,7 +15,8 @@ export class IndustrialSandbox {
  private ray=new THREE.Raycaster();
  private terrain=createTerrain(()=>{this.dirty=true;});
  private objects=new THREE.Group();
- private marker=new THREE.Mesh(new THREE.RingGeometry(1.7,2.1,32),new THREE.MeshBasicMaterial({color:"#e4b75b",side:THREE.DoubleSide}));
+ private marker=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.5,0,-.5),new THREE.Vector3(.5,0,-.5),new THREE.Vector3(.5,0,.5),new THREE.Vector3(-.5,0,.5)]),new THREE.LineBasicMaterial({color:"#e4b75b",depthTest:false}));
+ private level=1;
  private line:THREE.Line|null=null;
  private entities:Entity[];
  private meshes=new Map<string,THREE.Group>();
@@ -39,7 +41,7 @@ export class IndustrialSandbox {
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.scene.add(new THREE.HemisphereLight("#e3edff","#727056",1.3));
   const sun=new THREE.DirectionalLight("#fff1d2",2.3);sun.position.set(-180,130,100);this.scene.add(sun);
-  this.marker.rotation.x=-Math.PI/2;this.marker.position.y=.08;this.marker.visible=false;
+  this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;
   this.scene.add(this.objects,this.marker);for(const e of entities)this.addMesh(e);
   this.controls.update();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
@@ -94,10 +96,11 @@ export class IndustrialSandbox {
  }
  private onDown=(e:PointerEvent)=>{this.zoomGoal=null;this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
  private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;const p=this.point(e,true);if(p)this.place(p);this.dirty=true;};
- private onMove=(e:PointerEvent)=>{if(e.buttons||this.zoomGoal!==null){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase")return;this.dirty=true;const p=this.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?endpoint(this.entities,p):snap(p);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||canPipe(this.entities,this.first,q)):canPlace(this.entities,this.tool,q);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
+ private onMove=(e:PointerEvent)=>{if(e.buttons||this.zoomGoal!==null){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase")return;this.dirty=true;const p=this.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?endpoint(this.entities,p):snap(p);if(this.tool==="pipeline"){this.marker.scale.set(4,1,4);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);}else{const s=buildingSpec(this.tool,this.level);this.marker.scale.set(s.width,1,s.depth);this.marker.position.set(q.x,buildingFootprint(q,this.tool,this.level).max+.24,q.z);}this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||canPipe(this.entities,this.first,q)):canPlace(this.entities,this.tool,q,this.level);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
  private onLeave=()=>{this.dirty=true;this.marker.visible=false;this.clearLine();};
  private clearLine(){if(this.line){this.scene.remove(this.line);disposeObject(this.line);this.line=null;}}
  setTool(tool:Tool){this.dirty=true;this.tool=tool;this.first=null;this.clearLine();this.marker.visible=false;this.report(tool==="pipeline"?"Tubería: selecciona el origen.":tool==="erase"?"Haz clic sobre una instalación para eliminarla.":tool==="navigate"?"Arrastra para desplazarte; botón derecho para girar.":"Haz clic en el terreno para construir.");}
+ setLevel(level:number){this.level=normalizeLevel(level);this.marker.visible=false;this.dirty=true;if(this.tool==="well"||this.tool==="storage"){const s=buildingSpec(this.tool,this.level);this.report("Nivel "+this.level+" · "+s.name+" · "+s.width+" × "+s.depth+" m");}}
  setGrid(visible:boolean){this.dirty=true;this.terrain.grid.visible=visible;this.canvas.dataset.grid=String(visible);}
  private addMesh(e:Entity){const g=model(e);this.meshes.set(e.id,g);this.objects.add(g);}
  private remove(id:string){const mesh=this.meshes.get(id);if(mesh){this.objects.remove(mesh);disposeObject(mesh);this.meshes.delete(id);}this.entities=this.entities.filter(e=>e.id!==id);}
@@ -115,8 +118,8 @@ export class IndustrialSandbox {
    if(!canPipe(this.entities,this.first,q)){this.report("Tramo inválido o duplicado. Selecciona otro destino.");return;}
    const e:Entity={id:this.nextId(),kind:"pipeline",from:this.first,to:q};this.entities.push(e);this.addMesh(e);this.first=null;this.clearLine();this.report("Tubería construida. Selecciona un nuevo origen.");return;
   }
-  const q=snap(p);if(!canPlace(this.entities,this.tool,q)){this.report("Terreno demasiado inclinado o espacio ocupado. Busca una zona más llana.");return;}
-  const e:Entity={id:this.nextId(),kind:this.tool,at:q};this.entities.push(e);this.addMesh(e);this.report(this.tool==="well"?"Pozo construido.":"Depósito construido.");
+  const q=snap(p);if(!canPlace(this.entities,this.tool,q,this.level)){this.report("Terreno demasiado inclinado o espacio ocupado. Busca una zona más llana.");return;}
+  const e:Entity={id:this.nextId(),kind:this.tool,at:q,level:this.level};this.entities.push(e);this.addMesh(e);this.canvas.dataset.lastBuildingLevel=String(this.level);this.report(buildingSpec(this.tool,this.level).name+" construido · Nivel "+this.level+".");
  }
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.meshes.has(id));return id;}
  undo(){this.dirty=true;const last=this.entities.at(-1);if(last){this.remove(last.id);this.first=null;this.clearLine();this.report("Última construcción retirada.");}}

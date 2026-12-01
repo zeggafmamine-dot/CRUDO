@@ -20,3 +20,9 @@ test("Santa Paula fallback is distinct, mountainous and finite",()=>{
   assert.ok(max-min>300);assert.ok(footprint(0,0,6).range<1);
  }finally{realMap.id=old;}
 });
+
+import {BUILDINGS,buildingSpec} from "../src/construction/buildings.ts";
+test("twenty building levels have distinct names and growing footprints",()=>{
+ for(const kind of ["well","storage"]){const list=BUILDINGS[kind];assert.equal(list.length,10);assert.equal(new Set(list.map(s=>s.name)).size,10);for(let i=1;i<10;i++){assert.ok(list[i].width*list[i].depth>list[i-1].width*list[i-1].depth);}assert.equal(buildingSpec(kind,0),list[0]);assert.equal(buildingSpec(kind,100),list[9]);}
+ const e=[{id:"large",kind:"storage",level:10,at:{x:0,z:0}}];assert.equal(canPlace(e,"well",{x:24,z:0},1),false);assert.equal(canPlace([],"storage",{x:1520,z:0},10),false);assert.deepEqual(endpoint(e,{x:30,z:10}),{x:0,z:0});
+});
