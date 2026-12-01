@@ -11,6 +11,8 @@ function groundTexture(){
  }
  const t=new THREE.DataTexture(data,size,size);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
 }
+// Fixed visual resolution: geometry is created once, never changed by zoom or pan.
+export const TERRAIN_STEP=8;
 export function createTerrain(){
  const group=new THREE.Group(),grid=new THREE.Group(),tiles:THREE.Mesh[]=[];
  const green=new THREE.Color("#47683c"),meadow=new THREE.Color("#839658"),dry=new THREE.Color("#a6a073"),earth=new THREE.Color("#947c60"),rock=new THREE.Color("#777a73"),peak=new THREE.Color("#b5b4aa");
@@ -43,39 +45,22 @@ export function createTerrain(){
   const linesMesh=new THREE.LineSegments(lg,gridMaterial);
   return {mesh,lines:linesMesh};
  }
- type Tile={x:number;z:number;coarse:ReturnType<typeof build>;fine:ReturnType<typeof build>|null;active:ReturnType<typeof build>};
- const regions:Tile[]=[];
+ const regions:{x:number;z:number;mesh:THREE.Mesh;lines:THREE.LineSegments}[]=[];
  for(let z=-HALF;z<HALF;z+=TILE)for(let x=-HALF;x<HALF;x+=TILE){
-  const coarse=build(x,z,16);regions.push({x,z,coarse,fine:null,active:coarse});group.add(coarse.mesh);grid.add(coarse.lines);tiles.push(coarse.mesh);
- }
- let last="";
- function swap(t:Tile,detail:boolean){
-  if(detail===!!t.fine)return;
-  const previous=t.active;
-  group.remove(previous.mesh);grid.remove(previous.lines);
-  if(detail){t.fine=build(t.x,t.z,GRID);t.active=t.fine;}
-  else{t.fine!.mesh.geometry.dispose();t.fine!.lines.geometry.dispose();t.fine=null;t.active=t.coarse;}
-  group.add(t.active.mesh);grid.add(t.active.lines);
-  const i=tiles.indexOf(previous.mesh);if(i>=0)tiles[i]=t.active.mesh;
- }
- function update(x:number,z:number,distance:number){
-  const near=distance<850,tx=Math.floor(x/TILE),tz=Math.floor(z/TILE),key=near?tx+":"+tz:"overview";
-  if(key===last)return false;last=key;
-  for(const t of regions){const dx=Math.floor(t.x/TILE)-tx,dz=Math.floor(t.z/TILE)-tz;swap(t,near&&Math.abs(dx)<=1&&Math.abs(dz)<=1);}
-  return true;
+  const tile=build(x,z,TERRAIN_STEP);
+  regions.push({x,z,...tile});group.add(tile.mesh);grid.add(tile.lines);tiles.push(tile.mesh);
  }
  function refine(x:number,z:number){
   const t=regions.find(t=>x>=t.x&&x<=t.x+TILE&&z>=t.z&&z<=t.z+TILE);
   if(!t)return null;
-  // Exact interaction surface even when the displayed region is at low detail.
-  if(t.fine)return t.fine.mesh;
+  // Only for a construction click, never during camera movement.
   const detailed=build(t.x,t.z,GRID);
   detailed.lines.geometry.dispose();
   return detailed.mesh;
  }
  function release(){
-  for(const t of regions){t.coarse.mesh.geometry.dispose();t.coarse.lines.geometry.dispose();if(t.fine){t.fine.mesh.geometry.dispose();t.fine.lines.geometry.dispose();}}
+  for(const t of regions){t.mesh.geometry.dispose();t.lines.geometry.dispose();}
   material.dispose();gridMaterial.dispose();texture.dispose();
  }
- grid.visible=false;return {group,grid,tiles,update,refine,release};
+ grid.visible=false;return {group,grid,tiles,refine,release};
 }

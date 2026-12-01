@@ -14,15 +14,27 @@ jobs:
   preview:
     runs-on: ubuntu-24.04
     steps:
-      - name: Require successful verification of landscape commit
+      - name: Find and require successful verification of this exact commit
+        id: verified
         env:
           GH_TOKEN: ${{ github.token }}
-        run: timeout 600 gh run watch 46724973448 --repo "$GITHUB_REPOSITORY" --exit-status --interval 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id=''
+          for i in {1..60}; do
+            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow crudo-v030.yml --branch develop/v0.3.0 --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$run_id" ]]; then break; fi
+            sleep 5
+          done
+          test -n "$run_id"
+          timeout 900 gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 5
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
       - name: Download already verified build
         uses: actions/download-artifact@v4
         with:
           name: crudo-web-build
-          run-id: 46724973448
+          run-id: ${{ steps.verified.outputs.run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/crudo-preview
       - uses: actions/checkout@v4
@@ -41,5 +53,5 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "publish: isolated CRUDO six kilometre landscape preview"
+          git commit -m "publish: CRUDO six kilometre preview with fixed terrain resolution"
           git push origin HEAD:main
