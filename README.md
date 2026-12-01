@@ -1,6 +1,6 @@
 # CRUDO — Earth Engine
 
-Prototipo v0.1.0 del motor gráfico de CRUDO, simulador de la industria petrolera.
+Prototipo v0.2.0 del motor gráfico de CRUDO, simulador de la industria petrolera.
 
 ## Ejecutar en Windows
 
@@ -23,11 +23,18 @@ Abre http://localhost:8000 en Chrome o Edge. También puedes descargar el ZIP de
 - Visualización bajo demanda y niveles de detalle del motor.
 - Sin dependencias npm ni compilación en esta primera prueba.
 
-## Relieve e imágenes de detalle (opcional)
+## Relieve suave (v0.2)
 
-Crea una cuenta en https://ion.cesium.com/ y un token de acceso de lectura restringido a los orígenes y recursos necesarios. Abre el panel de detalle e introduce el token. Se mantiene únicamente en memoria durante la sesión. No uses tokens con permisos de escritura ni los publiques en GitHub.
+Activado automáticamente, sin token Cesium ion. El módulo `terrain.js` usa datos de elevación Terrarium (Mapzen / AWS Terrain Tiles), con resolución máxima de fuente zoom 4 (unos 9,8 km por píxel en el ecuador). Interpolación bilineal, cuadrículas de 33 × 33 y factor vertical 0,65. Las elevaciones negativas se limitan a cero; los polos más allá de ±85° se aproximan. El mapa base Natural Earth II no cambia. El relieve está simplificado y no es apto para cálculos de ingeniería.
 
-La prueba solicita Cesium World Terrain y el recurso de imagen ion 2. Su disponibilidad y derechos de uso dependen de la cuenta y de las condiciones del proveedor. El mapa básico no requiere token ion, pero sí conexión al CDN. Sin terreno adicional, la superficie es un elipsoide y las imágenes se pixelan al acercarse mucho: no es aún un mapa local detallado.
+Si no responde el proveedor de elevaciones, el motor usa datos más gruesos o el elipsoide plano, con aviso en la interfaz.
+
+Fuentes y atribuciones: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Registro de datos: https://registry.opendata.aws/terrain-tiles/
+
+## Versión online
+
+https://zeggafmamine-dot.github.io/CRUDO/
 
 ## Controles
 
@@ -41,6 +48,6 @@ Arrastra para girar, rueda para acercar, botón central y arrastre para inclinar
 4. Incorporar herramientas de construcción y parcelas.
 5. Elegir proveedores de datos compatibles con el lanzamiento comercial y sus costes.
 
-La primera versión no incluye todavía edificios, carreteras, economía, guardado ni despliegue web público. Los mapas actuales son referencias modernas, no reconstrucciones históricas.
+Esta versión no incluye todavía edificios, carreteras, economía ni guardado. Los mapas actuales son referencias modernas, no reconstrucciones históricas.
 
 Documentación: https://cesium.com/learn/cesiumjs-learn/cesiumjs-quickstart/
