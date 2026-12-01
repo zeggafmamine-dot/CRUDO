@@ -17,9 +17,13 @@ function canvas(w,h){const c=document.createElement("canvas");c.width=w;c.height
 async function getElevation(){
  const x0=Math.floor((px(left)-1)/256),x1=Math.floor((px(right)+1)/256),y0=Math.floor((py(top)-1)/256),y1=Math.floor((py(bottom)+1)/256);
  const width=(x1-x0+1)*256,height=(y1-y0+1)*256,ctx=canvas(width,height);
+ let local=null;try{local=await image(new URL("maps/oilcreek/elevation.png",document.baseURI).href);}catch{}
+ if(local&&local.width===width&&local.height===height)ctx.drawImage(local,0,0);
+ else{
  const jobs=[];
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push(image("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+Z+"/"+x+"/"+y+".png").then(img=>ctx.drawImage(img,(x-x0)*256,(y-y0)*256)));
  await Promise.all(jobs);
+ }
  const a=ctx.getImageData(0,0,width,height).data,h=new Float32Array(width*height);
  for(let i=0;i<h.length;i++){if(a[4*i+3]!==255)throw Error("DEM incompleto");h[i]=a[4*i]*256+a[4*i+1]+a[4*i+2]/256-32768;}
  function sample(x,z){
@@ -32,8 +36,19 @@ async function getElevation(){
 }
 async function getPhoto(){
  const size=2048,params=new URLSearchParams({bbox:[left,bottom,right,top].join(","),bboxSR:"3857",imageSR:"3857",size:size+","+size,format:"jpg",f:"image"});
- const img=await image("https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?"+params);
- const ctx=canvas(size,size);ctx.drawImage(img,0,0,size,size);
+ const ctx=canvas(size,size);
+ let img=null;
+ try{img=await image(new URL("maps/oilcreek/photo.jpg",document.baseURI).href);}catch{}
+ if(!img)try{img=await image("https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?"+params);}catch{}
+ if(img)ctx.drawImage(img,0,0,size,size);
+ else{
+  // Alternate public NAIP basemap: aligned Web Mercator imagery tiles.
+  const x0=Math.floor(px(left)/256),x1=Math.floor(px(right)/256),y0=Math.floor(py(top)/256),y1=Math.floor(py(bottom)/256);
+  const mosaic=canvas((x1-x0+1)*256,(y1-y0+1)*256),jobs=[];
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push(image("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/"+Z+"/"+y+"/"+x).then(tile=>mosaic.drawImage(tile,(x-x0)*256,(y-y0)*256)));
+  await Promise.all(jobs);
+  ctx.drawImage(mosaic.canvas,px(left)-x0*256,py(top)-y0*256,px(right)-px(left),py(bottom)-py(top),0,0,size,size);
+ }
  return {data:ctx.getImageData(0,0,size,size).data,width:size,height:size};
 }
 export function loadRealMap(){
