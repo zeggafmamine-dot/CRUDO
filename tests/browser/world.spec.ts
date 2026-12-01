@@ -1,10 +1,10 @@
-import {test,expect} from "@playwright/test";
+import {test,expect,type Page} from "@playwright/test";
 const ring=[[-125,25],[-125,50],[-65,50],[-65,25],[-125,25]];
 function snapshot(year:number,count:number){
  const polity={type:"Feature",properties:{OBJECTID:1,Year:year,Type:"POLITY",Name:"United States"},geometry:{type:"Polygon",coordinates:[ring]}};
  return {type:"FeatureCollection",features:[polity,...Array.from({length:count-1},(_,i)=>({...polity,properties:{OBJECTID:i+2,Year:year,Type:"OTHER",Name:"fixture"}}))]};
 }
-test("GPU fallback, eight scenarios, historical panel, clock and save",async({page})=>{
+async function mockSources(page:Page){
  await page.route("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json",r=>r.fulfill({json:{type:"Topology",objects:{land:{type:"GeometryCollection",geometries:[{type:"Polygon",arcs:[[0]]}]}},arcs:[ring]}}));
  await page.route("**/ne_50m_geography_regions_polys.geojson",r=>r.fulfill({json:{type:"FeatureCollection",features:[]}}));
  await page.route("https://raw.githubusercontent.com/GlobalEnergyMonitor/**",r=>r.fulfill({status:503,body:"test offline"}));
@@ -13,6 +13,9 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
    const counts:Record<number,number>={1866:700,1868:684,1900:656,1905:657};
    return counts[year]?r.fulfill({json:snapshot(year,counts[year])}):r.fulfill({status:404});
  });
+}
+test("GPU fallback, eight scenarios, historical panel, clock and save",async({page})=>{
+ await mockSources(page);
  await page.goto("/?gpu=webgl");
  await page.getByRole("button",{name:"Nueva partida"}).click();
  await expect(page.locator(".scenario-card")).toHaveCount(8);
@@ -38,4 +41,22 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  page.once("dialog",d=>d.accept());await page.locator(".scenario-card").filter({hasText:"1900"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.locator("#beginScenario").click();await expect(page.locator("#year")).toHaveText("01/01/1900");
+});
+
+test("automatic fallback with no WebGPU adapter",async({page})=>{
+ await mockSources(page);
+ await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined,configurable:true}));
+ await page.goto("/");
+ await page.locator("#newGame").click();await page.locator(".scenario-card").filter({hasText:"1866"}).click();
+ await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
+ await page.locator("#beginScenario").click();await expect(page.locator("#status")).toContainText("WebGL 2");
+});
+test("default GPU backend initializes",async({page})=>{
+ await mockSources(page);await page.goto("/");
+ await page.locator("#newGame").click();await page.locator(".scenario-card").filter({hasText:"1866"}).click();
+ await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
+ await page.locator("#beginScenario").click();
+ await expect(page.locator("#status")).toHaveText(/Motor (WebGPU|WebGL 2) · listo/);
+ console.log("CRUDO_DEFAULT_BACKEND="+await page.locator("#status").textContent());
+ await page.screenshot({path:"test-results/world-default.png"});
 });

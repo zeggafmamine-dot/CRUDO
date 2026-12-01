@@ -66,7 +66,10 @@ export function contains(p:Polygon,point:XY):boolean{return d3.polygonContains(p
 export class TerritoryIndex {
   readonly groups=new Map<string,Territory[]>();
   private readonly cells=new Map<string,Territory[]>();
-  constructor(readonly records:Territory[],private readonly cellSize=40){
+  readonly records:Territory[];
+  private readonly cellSize:number;
+  constructor(records:Territory[],cellSize=40){
+    this.records=records;this.cellSize=cellSize;
     for(const r of records){
       const group=this.groups.get(r.key)??[];group.push(r);this.groups.set(r.key,group);
       const [[x0,y0],[x1,y1]]=r.bounds;

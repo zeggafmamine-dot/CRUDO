@@ -22,3 +22,8 @@ export class CloudSaves implements SaveRepository {
     return data ? parseSnapshot(JSON.stringify(data.snapshot)) : null;
   }
 }
+
+export function configuredCloudSaves():CloudSaves|null{
+  const client=connectCrudo(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
+  return client?new CloudSaves(client):null;
+}

@@ -12,14 +12,14 @@ function bucket(p:Polygon):string {
   const y=p.outer.reduce((n,a)=>n+a[1],0)/p.outer.length;
   return Math.floor(x/REGION)+":"+Math.floor(y/REGION);
 }
-function appendTriangles(p:Polygon,out:number[]){
+function appendTriangles(p:Polygon,out:number[],z:number){
   const outer=p.outer.map(v=>new THREE.Vector2(...v)),holes=p.holes.map(r=>r.map(v=>new THREE.Vector2(...v)));
   const triangles=THREE.ShapeUtils.triangulateShape(outer,holes),vertices=outer.concat(...holes);
   for(const [a,b,c] of triangles){
     const v=vertices[a],w=vertices[b],q=vertices[c];
     // Map y points down; enforce CCW world-space winding for stencil/front faces.
     const positive=(w.x-v.x)*(-q.y+v.y)-(-w.y+v.y)*(q.x-v.x)>0;
-    for(const i of positive?[a,b,c]:[a,c,b]){const pt=vertices[i];out.push(pt.x,-pt.y,0);}
+    for(const i of positive?[a,b,c]:[a,c,b]){const pt=vertices[i];out.push(pt.x,-pt.y,z);}
   }
 }
 function appendSegments(r:XY[],out:number[]){
@@ -59,16 +59,16 @@ export class WorldRenderer {
   private fill(group:THREE.Group,records:Territory[],order:number,mode:"land"|"country"|"terrain"){
     release(group);
     const batches=new Map<string,{color:string;vertices:number[]}>();
-    for(const rec of records)for(const p of rec.polygons){
+    for(const [i,rec] of records.entries())for(const p of rec.polygons){
       const key=bucket(p)+":"+rec.color;let b=batches.get(key);
       if(!b){b={color:rec.color,vertices:[]};batches.set(key,b);}
-      appendTriangles(p,b.vertices);
+      appendTriangles(p,b.vertices,mode==="country"?.1+.8*(i+1)/(records.length+1):0);
     }
     for(const b of batches.values()){
       if(!b.vertices.length)continue;
       const geometry=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(b.vertices,3));
       geometry.computeBoundingSphere();
-      const material=new THREE.MeshBasicMaterial({color:b.color,depthTest:false,depthWrite:false,toneMapped:false});
+      const material=new THREE.MeshBasicMaterial({color:b.color,depthTest:mode==="country",depthWrite:mode==="country",toneMapped:false});
       if(mode==="land"){material.stencilWrite=true;material.stencilRef=1;material.stencilFunc=THREE.AlwaysStencilFunc;material.stencilZPass=THREE.ReplaceStencilOp;}
       if(mode==="terrain"){material.stencilWrite=true;material.stencilRef=1;material.stencilFunc=THREE.EqualStencilFunc;material.stencilWriteMask=0;}
       const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=order;group.add(mesh);

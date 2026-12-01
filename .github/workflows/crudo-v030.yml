@@ -26,6 +26,11 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-visual-check
+          path: test-results/
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - uses: actions/upload-artifact@v4
@@ -43,8 +48,39 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
         with:
           path: dist/
+  db-schema:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: crudo_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify draft SQL and cross-owner RLS in disposable PostgreSQL
+        env:
+          PGPASSWORD: local-test-only
+        run: |
+          psql -h localhost -U postgres -d crudo_test -v ON_ERROR_STOP=1 -f tests/db/setup.sql -f supabase/drafts/initial.sql -f tests/db/rls.sql
+  live-data:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Diagnostic live data sources (not mocked)
+        run: node --experimental-strip-types tests/live-data.mjs
   deploy:
-    needs: verify
+    needs: [verify, db-schema]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
     runs-on: ubuntu-24.04
     permissions:

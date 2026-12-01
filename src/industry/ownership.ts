@@ -7,7 +7,10 @@ export interface ProductionEvidence {country:string;first:number}
 export class OilIndex {
   private owners=new Map<string,{key:string;assignment:"geometry"|"country"}|null>();
   private countryKeys=new Map<string,string[]>();
-  constructor(private readonly territories:TerritoryIndex,private readonly rows:OilField[]){
+  private readonly territories:TerritoryIndex;
+  private readonly rows:OilField[];
+  constructor(territories:TerritoryIndex,rows:OilField[]){
+    this.territories=territories;this.rows=rows;
     for(const [key,parts] of territories.groups){const iso=code(parts[0].name);if(!iso)continue;const list=this.countryKeys.get(iso)??[];list.push(key);this.countryKeys.set(iso,list);}
   }
   private owner(field:OilField){

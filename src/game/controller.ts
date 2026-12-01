@@ -30,6 +30,7 @@ export class WorldController {
   private width=1;private height=1;private base=1;private drawFrame=0;
   private period:string|null=null;private pending:string|null=null;private generation=0;private failed=false;
   private index=new TerritoryIndex([]);
+  private labelRecords:Territory[]=[];
   private oilRows:OilField[]=coverage.merge(oil.local);
   private oilIndex=new OilIndex(this.index,this.oilRows);
   private petroleum=this.oilIndex.forYear(1866);
@@ -48,7 +49,7 @@ export class WorldController {
       const [x,y]=d3.pointer(event,this.canvas),s=this.base*this.transform.k;
       const point:XY=[(x-this.transform.x)/s,(y-this.transform.y)/s];
       const rec=this.index.at(point);
-      this.selectedKey=rec?.key??null;this.snapshot.selectedLocation=rec?point:null;this.panelOpen=!!rec;
+      this.selectedKey=rec?.key??null;this.snapshot.selectedLocation=rec?(projection.invert?.(point)??null):null;this.panelOpen=!!rec;
       this.updateSelection();
     });
     new ResizeObserver(()=>this.resize()).observe(this.canvas.parentElement!);
@@ -116,7 +117,7 @@ export class WorldController {
   }
   private drawLabels(s:number){
     const occupied:number[][]=[];let count=0;
-    const records=this.index.records.filter(r=>r.name!=="Antarctica"&&r.area>=8&&r.center.every(Number.isFinite)).sort((a,b)=>b.area-a.area);
+    const records=this.labelRecords;
     for(const a of records){
       const k=this.transform.k;if(count>=90)break;
       if(a.area*k*k<(k<1.6?620:400))continue;
@@ -159,14 +160,14 @@ export class WorldController {
     this.pause();this.snapshot=initialSnapshot(date,history.iso(date));this.panelOpen=false;this.selectedKey=null;this.updateSelection();
     this.target.interrupt().call(this.zoom.transform,d3.zoomIdentity);
     this.generation++;this.pending=null;this.failed=false;
-    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
+    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.labelRecords=[];this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
     this.controls();this.notify(false);await this.syncBorders();this.refreshOil(true);
   }
   async restore(snapshot:GameSnapshot){
     this.pause();const state=parseSnapshot(JSON.stringify(snapshot));const date=history.iso(state.date);
     if(date!==state.date)throw Error("Fecha de guardado fuera del rango");
     await this.start(state.date);this.snapshot=state;
-    this.snapshot.selectedLocation=state.selectedLocation;this.selectedKey=state.selectedLocation?this.index.at(state.selectedLocation)?.key??null:null;
+    this.snapshot.selectedLocation=state.selectedLocation;this.selectedKey=state.selectedLocation?this.index.at(projection(state.selectedLocation)!)?.key??null:null;
     this.panelOpen=!!this.selectedKey;this.updateSelection();
     const k=state.camera.zoom,x=Math.max(this.width*(1-k),Math.min(0,-state.camera.x*this.base*k)),y=Math.max(this.height*(1-k),Math.min(0,-state.camera.y*this.base*k));
     this.target.call(this.zoom.transform,d3.zoomIdentity.translate(x,y).scale(k));
@@ -182,9 +183,9 @@ export class WorldController {
     try{
       const data=await history.at(this.getDate());if(id!==this.generation)return;
       const records=data.flatMap((f,i)=>{const r=compile(f,fill(f),i);return r?[r]:[];});if(!records.length)throw Error("Mapa histórico vacío");
-      this.gpu.setCountries(records);this.index=new TerritoryIndex(records);this.oilIndex=new OilIndex(this.index,this.oilRows);
+      this.gpu.setCountries(records);this.index=new TerritoryIndex(records);this.labelRecords=records.filter(r=>r.name!=="Antarctica"&&r.area>=8&&r.center.every(Number.isFinite)).sort((a,b)=>b.area-a.area);this.oilIndex=new OilIndex(this.index,this.oilRows);
       this.period=p;this.pending=null;this.failed=false;this.oilYear=-1;
-      this.selectedKey=this.snapshot.selectedLocation?this.index.at(this.snapshot.selectedLocation)?.key??null:null;
+      this.selectedKey=this.snapshot.selectedLocation?this.index.at(projection(this.snapshot.selectedLocation)!)?.key??null:null;
       this.refreshOil(true);this.updateSelection();this.controls();this.schedule();
       el("borderYear").textContent="Mapa histórico de "+p.slice(0,4)+" (reconstrucción)";
       this.notify(true);const upcoming=history.next(p);if(upcoming)void history.at(upcoming).catch(()=>{});

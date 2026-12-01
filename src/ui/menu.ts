@@ -1,6 +1,6 @@
 import {scenarios,type Scenario} from "../scenarios/catalog.ts";
 import type {WorldController} from "../game/controller.ts";
-import {LocalSaves} from "../saves/repository.ts";
+import {LocalSaves} from "../saves/local.ts";
 import {el} from "./dom.ts";
 export function mountMenu(gameReady:Promise<WorldController>){
   const menu=el("startMenu"),picker=el("scenarioMenu"),intro=el("scenarioIntro"),start=el("newGame"),resume=el("resumeGame"),open=el("openMenu"),begin=el("beginScenario");
