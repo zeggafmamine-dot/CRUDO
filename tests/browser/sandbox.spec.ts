@@ -59,6 +59,12 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-last-building-level","10");
  await page.screenshot({path:"test-results/storage-level10.png"});
  await page.screenshot({path:"test-results/sandbox-permian.png"});
+ await page.locator("#sandboxUndo").click();await page.locator('[data-build-tool="pipeline"]').click();
+ await click(.40,.39);await click(.63,.62);await expect(page.locator("#sandboxCounts")).toContainText("1 tuberías");
+ await click(.40,.62);await click(.63,.39);await expect(page.locator("#sandboxCrossing")).toBeVisible({timeout:5000});await page.locator("#sandboxCrossBridge").click();await expect(page.locator("#sandboxCounts")).toContainText("2 tuberías");await expect(page.locator("#sandboxStatus")).toContainText("1 puentes");
+ await page.screenshot({path:"test-results/pipe-bridge.png"});
+ await page.locator("#sandboxUndo").click();await click(.40,.62);await click(.63,.39);await expect(page.locator("#sandboxCrossing")).toBeVisible({timeout:5000});await page.locator("#sandboxCrossJoin").click();await expect(page.locator("#sandboxCounts")).toContainText("2 tuberías");await expect(page.locator("#sandboxStatus")).toContainText("1 uniones");
+ await page.screenshot({path:"test-results/pipe-junction.png"});
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
  await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="santapaula"]').click();
  await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addJunction,intersections,pipePath,bridgeFor,pipeBlocked,upgradeAllowed} from "../src/construction/pipes.ts";
+import {addJunction,intersections,pipePath,bridgeFor,bridgeWidth,pipeBounds,pipeBlocked,upgradeAllowed} from "../src/construction/pipes.ts";
 import {simulate} from "../src/construction/flow.ts";
 import {canPlace} from "../src/construction/sandbox.ts";
 const p=(x,z)=>({x,z}),pipe=(id,from,to)=>({id,kind:"pipeline",from,to,level:2});
@@ -21,3 +21,5 @@ test("junction at pipe interior, overlapping lines, building obstacle and upgrad
  const other={id:"o",kind:"storage",at:p(12,0),level:1};assert.equal(canPlace([other],"well",b.at,10),false);
  assert.equal(upgradeAllowed([pipe("q",p(-30,12),p(30,12))],b,10),false);
 });
+
+test("shallow crossings need a longer bridge and buildings shorten the visible path",()=>{const a=pipe("a",p(-100,0),p(100,0));assert.ok(bridgeWidth(p(-50,-5),p(50,5),a)>20);assert.equal(bridgeWidth(p(0,-50),p(0,50),a),4);const b={id:"w",kind:"well",at:a.from,level:10};assert.ok(pipeBounds(a,[b]).start>.1);});

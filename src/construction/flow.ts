@@ -79,7 +79,7 @@ export function simulate(entities:Entity[],days:number):Map<string,Reading>{
    consume(route.ids,volume,false);const reading=readings.get(route.tank.id)!;reading.blocked+=volume/dt;reading.signal="yellow";left-=volume;
   }
  }
- for(const t of tanks){const r=readings.get(t.id)!;r.stock=Math.min(r.limit,r.stock);if(days)t.stock=r.stock;}
+ for(const t of tanks){const r=readings.get(t.id)!;r.stock=Math.min(r.limit,r.stock);if(days)t.stock=r.stock;else r.stock=Math.max(0,Math.min(r.limit,t.stock??0));}
  for(const p of pipes){const limit=pipeSpec(p.level).capacity,rate=Math.max(0,...(segments.get(p.id)??[]).map(id=>used.get(id)??0))/dt;readings.set(p.id,{signal:rate<=EPS?"red":rate>=limit-EPS?"yellow":"green",rate,limit,stock:0,blocked:0,running:true});}
  return readings;
 }

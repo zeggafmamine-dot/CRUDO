@@ -70,19 +70,29 @@ export function addJunction(p:Pipe,at:Point):Pipe{
  if(pipeNodes(p).some(n=>equalPoint(n,at)))return p;
  return {...p,junctions:[...(p.junctions??[]),at]};
 }
-export function bridgeFor(p:Pipe,at:Point):Bridge{
+export function bridgeWidth(from:Point,to:Point,old:Pipe){
+ const ax=to.x-from.x,az=to.z-from.z,bx=old.to.x-old.from.x,bz=old.to.z-old.from.z;
+ const sin=Math.abs(cross(ax,az,bx,bz))/(Math.hypot(ax,az)*Math.hypot(bx,bz));return Math.max(4,3.1/Math.max(.000001,sin));
+}
+export function bridgeFor(p:Pipe,at:Point,halfWidth=4):Bridge{
  const prior=Math.max(heightAt(at.x,at.z)+1.4,...(p.bridges??[]).filter(b=>Math.hypot(b.at.x-at.x,b.at.z-at.z)<=b.halfWidth+E).map(b=>b.deck));
  // Reserve maximum pipe radii (0.95 m each) plus 1 m clearance,
  // so later diameter upgrades do not invalidate existing flyovers.
- return {at,deck:prior+3.1,halfWidth:4};
+ return {at,deck:prior+3.1,halfWidth};
+}
+export function pipeBounds(p:Pick<Pipe,"from"|"to">,buildings:Building[]=[]){
+ const length=Math.hypot(p.to.x-p.from.x,p.to.z-p.from.z);
+ function edge(at:Point,other:Point){const b=buildings.find(b=>equalPoint(b.at,at));if(!b)return 0;const s=buildingSpec(b.kind,b.level),dx=Math.abs(other.x-at.x),dz=Math.abs(other.z-at.z);return Math.max(0,Math.min(dx>E?s.width/(2*dx):Infinity,dz>E?s.depth/(2*dz):Infinity)-.5/length);}
+ const start=Math.min(.49,edge(p.from,p.to)),end=Math.max(.51,1-edge(p.to,p.from));
+
+ return {start,end};
 }
 export function pipePath(p:Pipe,clearance:number,buildings:Building[]=[]){
  const length=Math.hypot(p.to.x-p.from.x,p.to.z-p.from.z);
  if(length<E)return [];
  // Logical nodes remain at building centres; visible pipes end at the edge
  // of their foundations, with a small penetration into the platform.
- function edge(at:Point,other:Point){const b=buildings.find(b=>equalPoint(b.at,at));if(!b)return 0;const s=buildingSpec(b.kind,b.level),dx=Math.abs(other.x-at.x),dz=Math.abs(other.z-at.z);return Math.max(0,Math.min(dx>E?s.width/(2*dx):Infinity,dz>E?s.depth/(2*dz):Infinity)-.5/length);}
- const start=Math.min(.49,edge(p.from,p.to)),end=Math.max(.51,1-edge(p.to,p.from));
+ const {start,end}=pipeBounds(p,buildings);
  const spans=(p.bridges??[]).map(b=>{const t=project(b.at,p.from,p.to).t;return {a:Math.max(start,t-b.halfWidth/length),b:Math.min(end,t+b.halfWidth/length),deck:b.deck};}).filter(b=>b.b-b.a>E);
  const ts=[start,end,...spans.flatMap(b=>[b.a,b.b])];
  const count=Math.ceil((end-start)*length/2);

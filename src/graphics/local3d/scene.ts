@@ -2,7 +2,7 @@ import * as THREE from "three/webgpu";
 import {loadRealMap,realMap,SANDBOX_MAPS,type SandboxMapId} from "../../construction/real-map.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,buildingFootprint,type Point,type Building,type Pipe,type Entity,type Tool} from "../../construction/sandbox.ts";
-import {addJunction,bridgeFor,equalPoint,intersections,pipeBlocked,pipeNodes,project,snapToNetwork,upgradeAllowed,type Crossing} from "../../construction/pipes.ts";
+import {addJunction,bridgeFor,bridgeWidth,equalPoint,intersections,pipeBlocked,pipeBounds,snapToNetwork,upgradeAllowed,type Crossing} from "../../construction/pipes.ts";
 import {buildingSpec,normalizeLevel} from "../../construction/buildings.ts";
 import {DAYS_PER_SECOND,pipeSpec,simulate,type Reading} from "../../construction/flow.ts";
 import {model,disposeObject,setSignal} from "./models.ts";
@@ -101,7 +101,7 @@ export class IndustrialSandbox {
   return {x:v.x,z:v.z};
  }
  private onDown=(e:PointerEvent)=>{this.zoomGoal=null;this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
- private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(this.pendingCrossing||e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;if(this.tool==="operate"||this.tool==="navigate"){this.inspectAt(e);return;}const p=this.point(e,true);if(p){if(this.tool==="pipeline")void this.placePipe(this.networkPoint(p));else if((this.tool==="well"||this.tool==="storage")&&this.hitBuilding(p)){this.setTool("operate");this.inspectAt(e);}else this.place(p);}this.dirty=true;};
+ private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(this.pendingCrossing||e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;if(this.tool==="operate"||this.tool==="navigate"){this.inspectAt(e);return;}const p=this.point(e,true);if(p){if(this.tool==="pipeline")void this.placePipe(this.networkPoint(p,true));else if((this.tool==="well"||this.tool==="storage")&&this.hitBuilding(p)){this.setTool("operate");this.inspectAt(e);}else this.place(p);}this.dirty=true;};
  private onMove=(e:PointerEvent)=>{if(e.buttons||this.zoomGoal!==null){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase"||this.tool==="operate")return;this.dirty=true;const p=this.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?this.networkPoint(p):snap(p);if(this.tool==="pipeline"){this.marker.scale.set(4,1,4);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);}else{const s=buildingSpec(this.tool,this.level);this.marker.scale.set(s.width,1,s.depth);this.marker.position.set(q.x,buildingFootprint(q,this.tool,this.level).max+.24,q.z);}this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||(canPipe(this.entities,this.first,q)&&!pipeBlocked(this.entities,this.first,q)&&!intersections(this.first,q,this.pipes()).overlap)):canPlace(this.entities,this.tool,q,this.level);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
  private onLeave=()=>{this.dirty=true;this.marker.visible=false;this.clearLine();};
  private clearLine(){if(this.line){this.scene.remove(this.line);disposeObject(this.line);this.line=null;}}
@@ -118,9 +118,9 @@ export class IndustrialSandbox {
  private hitBuilding(p:Point){
   return this.buildings().find(e=>{const s=buildingSpec(e.kind,e.level);return Math.abs(p.x-e.at.x)<=s.width/2+.5&&Math.abs(p.z-e.at.z)<=s.depth/2+.5;});
  }
- private networkPoint(p:Point){
+ private networkPoint(p:Point,precise=false){
   const b=this.hitBuilding(p);if(b)return {...b.at};
-  const hits=this.ray.intersectObjects(this.objects.children,true);
+  const hits=precise?this.ray.intersectObjects(this.objects.children,true):[];
   for(const hit of hits){let o:THREE.Object3D|undefined=hit.object;while(o&&!o.userData.id)o=o.parent??undefined;
    const e=this.entities.find(e=>e.id===o?.userData.id);if(e&&e.kind!=="pipeline")return {...e.at};
    if(e?.kind==="pipeline"){const q=snapToNetwork([e],{x:hit.point.x,z:hit.point.z},3);if(q)return q;}
@@ -161,7 +161,8 @@ export class IndustrialSandbox {
     const old=updates.get(c.pipeId)??prior.find(p=>p.id===c.pipeId)!;
     const atEnd=c.t<1e-6||c.t>1-1e-6;
     if(atEnd&&c.raised){this.report("No puedes conectar en una sección elevada. Elige un tramo a ras de suelo.");return;}
-    const allowBridge=!atEnd&&Math.min(c.t,1-c.t)*length>4.1;
+    const width=bridgeWidth(from,q,old),bounds=pipeBounds(next,this.buildings());
+    const allowBridge=!atEnd&&Math.min(c.t-bounds.start,bounds.end-c.t)*length>width+.1;
     const decision=atEnd?"join":await this.crossing(c,allowBridge);
     if(this.disposed||decision==="cancel")return;
     if(decision==="join"){
@@ -170,7 +171,7 @@ export class IndustrialSandbox {
      next=addJunction(next,c.at);updates.set(old.id,addJunction(old,c.at));
     }else{
      if(!allowBridge){this.report("No hay espacio para elevar la tubería. Alarga el tramo.");return;}
-     const bridge=bridgeFor(old,c.at);
+     const bridge=bridgeFor(old,c.at,width);
      if((next.junctions??[]).some(p=>Math.hypot(p.x-c.at.x,p.z-c.at.z)<=bridge.halfWidth)){this.report("Cruces demasiado próximos para combinar puente y unión.");return;}
      next.bridges!.push(bridge);
     }
