@@ -159,7 +159,7 @@ export class WorldController {
     this.pause();this.snapshot=initialSnapshot(date,history.iso(date));this.panelOpen=false;this.selectedKey=null;this.updateSelection();
     this.target.interrupt().call(this.zoom.transform,d3.zoomIdentity);
     this.generation++;this.pending=null;this.failed=false;
-    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
+    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
     this.controls();this.notify(false);await this.syncBorders();this.refreshOil(true);
   }
   async restore(snapshot:GameSnapshot){
@@ -172,7 +172,7 @@ export class WorldController {
     this.target.call(this.zoom.transform,d3.zoomIdentity.translate(x,y).scale(k));
     this.controls();
   }
-  async setDate(date:string|number){this.pause();this.snapshot.date=history.iso(date);this.controls();await this.syncBorders();this.refreshOil(true);this.notify(false);}
+  async setDate(date:string|number){this.pause();this.generation++;this.pending=null;this.failed=false;this.snapshot.date=history.iso(date);this.controls();await this.syncBorders();this.refreshOil(true);this.notify(false);}
   private async syncBorders(){
     const p=history.period(this.getDate());
     if(p===this.period&&!this.failed){this.pending=null;this.controls();this.refreshOil(true);return;}
@@ -195,7 +195,7 @@ export class WorldController {
     }
   }
   private refreshOil(force=false){
-    if(this.period!==history.period(this.getDate()))return;
+    if(this.period!==history.period(this.getDate())){if(this.panelOpen){el("oilSummary").textContent="Actualizando fronteras históricas…";el("oilList").replaceChildren();el("oilEvidence").hidden=true;}return;}
     const year=+this.getDate().slice(0,4);if(!force&&year===this.oilYear)return;
     this.oilYear=year;this.petroleum=this.oilIndex.forYear(year);
     const {byTerritory,assigned,unassigned}=this.petroleum;

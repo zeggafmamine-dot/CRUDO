@@ -11,7 +11,7 @@ function valid(lon: number,lat: number): boolean {return Number.isFinite(lon)&&N
 function center(g: Geometry | null): number[] | null {
  if(!g)return null;
  if(g.type==="Point")return g.coordinates;
- if(!["Polygon","MultiPolygon"].includes(g.type))return null;
+ if(g.type!=="Polygon"&&g.type!=="MultiPolygon")return null;
  // D3 spherical centroid requires clockwise outer rings. Reorient if necessary.
  const polygons=g.type==="Polygon"?[g.coordinates]:g.coordinates;
  let best: number[] | null=null,area=0;

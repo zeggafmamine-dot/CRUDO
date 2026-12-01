@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +23,11 @@ jobs:
       - name: Install pinned direct dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Record resolved lockfile for review when missing
+        run: |
+          if ! git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
+            node -e 'const s=JSON.stringify(JSON.parse(require("fs").readFileSync("package-lock.json","utf8")));for(let i=0;i<s.length;i+=4000)console.log("CRUDO_LOCK_"+i+":"+s.slice(i,i+4000))'
+          fi
       - run: npm run test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
@@ -37,6 +42,9 @@ jobs:
         with:
           name: resolved-lockfile
           path: package-lock.json
+      - name: Release gate
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+        run: git ls-files --error-unmatch package-lock.json docs/RELEASE_APPROVAL.md
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
         with:
@@ -44,7 +52,7 @@ jobs:
   deploy:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
@@ -52,7 +60,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Verify release lockfile and license gate
-        run: echo "Only manually approved main can deploy. See release checklist."
       - id: deployment
         uses: actions/deploy-pages@v4
