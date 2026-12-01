@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/";</script>
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Cesium.js"></script>
-<script src="./terrain.js?v=0.2.0"></script>
+<script src="./terrain.js?v=0.2.1"></script>
 <style>
 *{box-sizing:border-box}html,body,#earth{width:100%;height:100%;margin:0;overflow:hidden}body{font:14px system-ui,sans-serif;background:#061019;color:#edf1f4}#earth{position:absolute;inset:0}.panel{position:absolute;background:rgba(12,21,29,.94);border:1px solid #35444d;border-radius:10px;padding:14px;box-shadow:0 6px 25px #0005}.brand{top:16px;left:16px;width:min(320px,calc(100% - 32px));}.brand h1{font-size:30px;letter-spacing:5px;margin:0;color:#e5b365}.sub{color:#9baab3;font-size:12px;letter-spacing:1px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.stats small{display:block;color:#a3b2bd;margin-bottom:4px}button,input{font:inherit}button{background:#23323c;color:#fff;border:1px solid #465761;border-radius:5px;padding:9px;cursor:pointer}button:hover{background:#40545e}button:disabled{opacity:.5;cursor:wait}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.zoom{position:absolute;right:16px;top:16px;display:grid;gap:6px}.zoom button{font-size:21px;width:42px;height:42px;padding:0}.help{bottom:38px;left:16px;max-width:min(420px,calc(100% - 32px));color:#b4c1c9;font-size:12px}.status{margin-top:9px;line-height:1.5;color:#e5b365;overflow-wrap:anywhere}details{margin-top:12px}summary{cursor:pointer;color:#a3b2bd}input{width:100%;padding:8px;margin:9px 0 6px;color:#fff;background:#101a22;border:1px solid #465761;border-radius:4px}#coords{font-variant-numeric:tabular-nums}button:focus-visible,summary:focus-visible{outline:2px solid #e5b365}#boot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#10222e;padding:20px;border-radius:8px;max-width:90%;z-index:2}#boot[hidden]{display:none}
 </style>
@@ -16,11 +16,11 @@
 <div id="earth" aria-label="Globo terrestre interactivo"></div>
 <div id="boot" role="status">Cargando motor geográfico...</div>
 <section class="panel brand">
-<h1>CRUDO</h1><div class="sub">EARTH ENGINE · v0.2.0</div>
+<h1>CRUDO</h1><div class="sub">EARTH ENGINE · v0.2.1</div>
 <div class="stats"><div><small>Altitud de cámara</small><strong id="height">—</strong></div><div><small>Escala visual</small><strong id="level">—</strong></div><div style="grid-column:span 2"><small>Ubicación seleccionada</small><strong id="coords">Ninguna</strong></div></div>
 <div class="buttons"><button data-view="planet">Planeta</button><button data-view="continent">Continente</button><button data-view="region">Región</button><button data-view="local">Local</button></div>
-<p class="sub">Relieve geográfico suave · sin edificios ni carreteras</p>
-<div id="status" class="status" aria-live="polite">Cargando relieve suave…</div>
+<p class="sub">Relieve sombreado · sin edificios ni carreteras</p>
+<button id="testRelief" style="width:100%" disabled>Ver relieve de los Alpes</button><div id="status" class="status" aria-live="polite">Cargando relieve suave…</div>
 </section>
 <nav class="zoom" aria-label="Controles de zoom"><button id="plus" aria-label="Acercar">+</button><button id="minus" aria-label="Alejar">−</button><button id="north" aria-label="Orientar al norte">N</button></nav>
 <div class="panel help">Arrastra para girar · rueda para zoom · botón central para inclinar · clic para seleccionar un lugar. Los niveles de zoom no cambian de mapa.</div>
@@ -34,7 +34,7 @@
  const base=await C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl("Assets/Textures/NaturalEarthII"),{credit:"Natural Earth II"});
  const viewer=new C.Viewer("earth",{baseLayer:new C.ImageryLayer(base),baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,infoBox:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,terrainProvider:new C.EllipsoidTerrainProvider()});
  const scene=viewer.scene;
- scene.globe.maximumScreenSpaceError=3;
+ scene.globe.maximumScreenSpaceError=1.8;
  scene.globe.depthTestAgainstTerrain=true;
  scene.screenSpaceCameraController.minimumZoomDistance=15;
  scene.screenSpaceCameraController.maximumZoomDistance=40000000;
@@ -56,10 +56,10 @@
  viewer.camera.setView({destination:C.Cartesian3.fromDegrees(5,25,22000000),orientation:{heading:0,pitch:-Math.PI/2,roll:0}});
  function cameraHeight(){
   const position=viewer.camera.positionCartographic;
-  return Math.max(15,position.height-Math.max(0,scene.globe.getHeight(groundCenter())||0));
+  return Math.max(15,position.height-Math.max(0,scene.globe.getHeight(position)||0));
  }
  function hud(){
-  const h=viewer.camera.positionCartographic.height;
+  const h=cameraHeight();
   $("height").textContent=h>=1000?(h/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km":Math.round(h)+" m";
   $("level").textContent=h>7000000?"Planetaria":h>1000000?"Continental":h>10000?"Regional":"Local";
  }
@@ -75,26 +75,47 @@
   if(!p)return;
   selected=C.Cartographic.fromCartesian(p);
   const lon=C.Math.toDegrees(selected.longitude),lat=C.Math.toDegrees(selected.latitude);
-  $("coords").textContent=lat.toFixed(5)+"°, "+lon.toFixed(5)+"°";
+  $("coords").textContent=lat.toFixed(5)+"°, "+lon.toFixed(5)+"° · "+Math.round(selected.height)+" m";
   if(marker)viewer.entities.remove(marker);
   marker=viewer.entities.add({position:C.Cartesian3.fromRadians(selected.longitude,selected.latitude),point:{pixelSize:10,color:C.Color.ORANGE,outlineColor:C.Color.BLACK,outlineWidth:2,heightReference:C.HeightReference.CLAMP_TO_GROUND},label:{text:"Ubicación seleccionada",font:"12px sans-serif",pixelOffset:new C.Cartesian2(0,-18),heightReference:C.HeightReference.CLAMP_TO_GROUND,showBackground:true}});
   scene.requestRender();
  },C.ScreenSpaceEventType.LEFT_CLICK);
  // The base globe remains usable while the elevation source starts.
  $("boot").hidden=true;
+ $("testRelief").onclick=()=>{
+  const center=C.Cartesian3.fromDegrees(6.865,45.832,1800);
+  viewer.camera.flyToBoundingSphere(new C.BoundingSphere(center,10000),{
+   offset:new C.HeadingPitchRange(C.Math.toRadians(15),C.Math.toRadians(-30),55000),
+   duration:2
+  });
+ };
  try{
   let degraded=false;
-  const terrain=await window.CrudoTerrain.create(C,()=>{
+  const warn=()=>{
    degraded=true;
    status("Relieve parcial: algunos datos no disponibles.");
-  });
+  };
+  const terrain=await window.CrudoTerrain.create(C,warn);
   viewer.terrainProvider=terrain;
-  status(degraded?"Relieve parcial: algunos datos no disponibles.":"Relieve suave activo · Mapzen / AWS");
+  viewer.imageryLayers.addImageryProvider(window.CrudoTerrain.imagery(C,warn));
+  $("testRelief").disabled=false;
+  status("Comprobando elevaciones y cargando sombreado…");
+  scene.requestRender();
+  try{
+   const samples=await C.sampleTerrain(terrain,8,[C.Cartographic.fromDegrees(6.865,45.832)]);
+   const height=samples[0].height;
+   if(!Number.isFinite(height)||height<500)throw Error("Elevación de prueba no válida");
+   if(!degraded)status("Relieve activo · prueba Alpes: "+Math.round(height)+" m");
+  }catch(error){
+   if(!degraded)status("Relieve instalado · elevación de prueba no verificada.");
+   console.warn("CRUDO elevation test",error);
+  }
   scene.requestRender();
  }catch(error){
-  status("Relieve no disponible. Mapa plano activo.");
+  status("Relieve no disponible. Mapa base activo.");
   console.warn("CRUDO terrain unavailable",error);
  }
+
  $("boot").hidden=true;
  }catch(err){$("boot").textContent="Error de inicio: "+err.message;console.error(err);}
 })();
