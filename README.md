@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.2
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.3
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -26,10 +26,11 @@ https://github.com/topojson/us-atlas
 
 Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendientes de comprobación en navegador.
 
-## Calendario histórico v0.1.2
-- Años de juego 1900–2010; mapas de 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010. Entre instantáneas se conserva la última frontera disponible, sin inventar cambios anuales.
-- Fuente: Alexandre Ourednik y colaboradores, [Historical Basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0. Se descargan de la fuente en el navegador; revisar licencia antes de distribución comercial. Datos aproximados, no posición política.
-- Reproducción, pausa, avance/retroceso anual, selector de año y velocidad; la reproducción espera a que se carguen las fronteras. Caché de tres instantáneas y precarga de la siguiente.
-- Se ocultan divisiones administrativas modernas en mapas históricos para evitar anacronismos. La geografía física mantiene la base moderna.
-- API: window.CrudoCalendar.setYear(año), getYear(), getBorderYear(), pause(); evento crudo:year. Si falla la descarga se conserva el último mapa y se informa.
-- Pendiente comprobar ejecución visual y acceso a los archivos históricos en navegador.
+## Calendario histórico v0.1.3
+- Sustituye las diez instantáneas por intervalos diarios de validez de CShapes 2.0 (1886–2019); juego 1900–2019.
+- Fuente: Schvitz, Rüegger, Girardin, Cederman, Weidmann y Gleditsch (2022), Mapping the International System, 1886–2019, https://doi.org/10.1177/00220027211013563 . Datos CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/ . Solo prototipo no comercial; para vender el juego será necesario permiso o fuente alternativa. No representa todos los frentes militares ni disputas.
+- El navegador intenta cargar data/cshapes.geojson (opcional, no incluido) o la colección OGC API pública https://demo.ldproxy.net/cshapes/collections/boundary/items . La colección documenta intervalos gwsdate/gwedate. Se verifica paginación y se indexan inicios y fin + 1 día. No se inventan transiciones. Si no responde, se conserva mapa moderno claramente indicado y se permite reintentar.
+- La fecha puede elegirse al día; el reloj atraviesa cada transición incluso a velocidad rápida. Solo se recalcula el mapa cuando cambia el conjunto de fronteras; se reutilizan geometrías Path2D por registro. No se descargan mapas cada año.
+- Se siguen ocultando las divisiones administrativas modernas en la vista histórica.
+- API CrudoCalendar.setDate(fecha ISO), setYear(año), getDate(), getYear(), getBorderDate(), pause(); evento crudo:year con date, year, borderDate y bordersChanged.
+- Pruebas unitarias sintéticas: transición 02/10–03/10, búsqueda de período y año bisiesto. No se pudo comprobar respuesta GeoJSON/CORS ni ejecución del navegador en el entorno de desarrollo.

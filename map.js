@@ -168,68 +168,69 @@ try{
  });
 
  const HST=window.CrudoHistory;
- let gameYear=1900,appliedYear=null,requestId=0,timer=null,loading=false;
- const compiled=new Map();
+ let gameDate=HST.MIN,appliedDate=null,period=null,timer=null,timeline=null;
+ const compiled=new WeakMap();
  function stop(){clearInterval(timer);timer=null;$("play").textContent="Avanzar";}
  function controls(){
-  $("year").textContent=gameYear;$("yearSlider").value=gameYear;
-  $("prevYear").disabled=gameYear<=HST.min;$("nextYear").disabled=gameYear>=HST.max;
-  $("play").disabled=gameYear>=HST.max&&timer===null;
+  $("year").textContent=gameDate.split("-").reverse().join("/");
+  $("yearSlider").value=gameDate.slice(0,4);$("dateInput").value=gameDate;
+  $("prevYear").disabled=!timeline||gameDate<=HST.MIN;
+  $("nextYear").disabled=!timeline||gameDate>=HST.MAX;
+  $("play").disabled=!timeline||(gameDate>=HST.MAX&&timer===null);
  }
- function notify(){window.dispatchEvent(new CustomEvent("crudo:year",{detail:{year:gameYear,borderYear:appliedYear}}));}
- async function setYear(value){
-  const y=HST.normalize(value),snap=HST.snapshot(y),id=++requestId;
-  gameYear=y;controls();
-  if(snap===appliedYear){loading=false;$("borderYear").textContent="Fronteras de "+snap;notify();return true;}
-  loading=true;$("borderYear").textContent="Cargando fronteras de "+snap+"…";
-  try{
-   let rec=compiled.get(snap);
-   if(!rec){
-    const data=await HST.load(snap);
-    if(id!==requestId)return false;
-    rec=records(data.features.filter(f=>["Polygon","MultiPolygon"].includes(f.geometry?.type)).map(fix),fill,true);
-    if(!rec.length)throw Error("Mapa sin territorios");
-    compiled.set(snap,rec);
-    while(compiled.size>3)compiled.delete(compiled.keys().next().value);
+ function notify(changed){window.dispatchEvent(new CustomEvent("crudo:year",{detail:{year:+gameDate.slice(0,4),date:gameDate,borderDate:period,bordersChanged:changed}}));}
+ function applyDate(value){
+  if(!timeline)return false;
+  const d=HST.iso(value),p=timeline.period(d),changed=p!==period;
+  if(changed){
+   const rec=[];
+   for(const f of timeline.at(d)){
+    let a=compiled.get(f);
+    if(!a){const g=fix(f);a=record(g,fill(g),true);if(a)compiled.set(f,a);}
+    if(a)rec.push(a);
    }
-   if(id!==requestId)return false;
+   if(!rec.length){stop();$("borderYear").textContent="No hay datos válidos para "+d;return false;}
    countries=rec;countryLabels=sortedLabels(countries,8);
    historical=true;national=null;chosen=null;chosenState=false;
    $("selection").textContent="Selecciona un territorio histórico";
-   appliedYear=snap;loading=false;
+   period=p;
    if(cacheBase){cacheBase.width=0;cacheBase.height=0;cacheBase=null;}
    if(cacheDetail){cacheDetail.width=0;cacheDetail.height=0;cacheDetail=null;}
    queueCache();schedule();
-   $("borderYear").textContent="Fronteras de "+snap;notify();
-   const next=HST.years.find(a=>a>snap);
-   if(next!==undefined)HST.load(next).catch(()=>{});
-   return true;
-  }catch(err){
-   if(id!==requestId)return false;
-   loading=false;stop();controls();
-   $("borderYear").textContent="Error al cargar "+snap+" · "+(appliedYear===null?"mapa moderno provisional":"se muestra "+appliedYear);
-   console.warn("CRUDO historical map",err);return false;
   }
+  gameDate=d;appliedDate=d;controls();
+  $("borderYear").textContent="Último cambio: "+period.split("-").reverse().join("/");
+  notify(changed);return true;
+ }
+ function tick(){
+  if(gameDate>=HST.MAX){stop();controls();return;}
+  const proposed=HST.shift(gameDate,Number($("speed").value)),change=timeline.next(gameDate);
+  // Even at fast speed, visit every recorded political transition.
+  applyDate(change&&change<=proposed?change:proposed);
  }
  function play(){
   if(timer!==null){stop();controls();return;}
-  if(gameYear>=HST.max)return;
-  $("play").textContent="Pausa";
-  timer=setInterval(()=>{
-   if(loading)return;
-   if(gameYear>=HST.max){stop();controls();return;}
-   setYear(gameYear+1).then(()=>{if(gameYear>=HST.max){stop();controls();}});
-  },Number($("speed").value));
+  if(!timeline||gameDate>=HST.MAX)return;
+  $("play").textContent="Pausa";timer=setInterval(tick,250);
  }
- function initCalendar(){
-  $("yearSlider").disabled=false;
+ async function initCalendar(){
+  $("yearSlider").disabled=true;$("dateInput").disabled=true;
   $("play").onclick=play;
-  $("speed").onchange=()=>{if(timer!==null){stop();play();}};
-  $("prevYear").onclick=()=>{stop();setYear(gameYear-1);};
-  $("nextYear").onclick=()=>{stop();setYear(gameYear+1);};
-  $("yearSlider").oninput=()=>{stop();setYear($("yearSlider").value);};
-  window.CrudoCalendar={setYear,getYear:()=>gameYear,getBorderYear:()=>appliedYear,pause:stop};
-  controls();setYear(1900);
+  $("prevYear").onclick=()=>{stop();applyDate(HST.shift(gameDate,-30));};
+  $("nextYear").onclick=()=>{stop();applyDate(HST.shift(gameDate,30));};
+  $("yearSlider").oninput=()=>{stop();applyDate($("yearSlider").value+"-01-01");};
+  $("dateInput").onchange=()=>{stop();if($("dateInput").value)applyDate($("dateInput").value);};
+  window.CrudoCalendar={setYear:y=>applyDate(+y),setDate:applyDate,getYear:()=>+gameDate.slice(0,4),getDate:()=>gameDate,getBorderDate:()=>period,pause:stop};
+  controls();$("borderYear").textContent="Mapa moderno provisional · descargando historia";
+  try{
+   timeline=await HST.init(n=>{$("borderYear").textContent="Historia: "+n+" registros cargados…";});
+   $("yearSlider").disabled=false;$("dateInput").disabled=false;
+   applyDate(HST.MIN);
+  }catch(err){
+   stop();$("borderYear").textContent="Historia no disponible · mapa moderno provisional";console.warn("CRUDO history",err);
+   $("retryHistory").hidden=false;
+   $("retryHistory").onclick=()=>{$("retryHistory").hidden=true;initCalendar();};
+  }
  }
  function sortedLabels(list,min){return list.filter(a=>a.n!=="Antarctica"&&a.area>=min&&a.center&&Number.isFinite(a.center[0])).sort((a,b)=>b.area-a.area);}
  // Fetch optional layers concurrently; the national map is usable first.
