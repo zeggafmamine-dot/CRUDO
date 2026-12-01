@@ -14,11 +14,15 @@ jobs:
   preview:
     runs-on: ubuntu-24.04
     steps:
+      - name: Require successful verification of landscape commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: timeout 600 gh run watch 46723680363 --repo "$GITHUB_REPOSITORY" --exit-status --interval 5
       - name: Download already verified build
         uses: actions/download-artifact@v4
         with:
           name: crudo-web-build
-          run-id: 46722608691
+          run-id: 46723680363
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/crudo-preview
       - uses: actions/checkout@v4
@@ -30,12 +34,12 @@ jobs:
           set -euo pipefail
           test -f "$RUNNER_TEMP/crudo-preview/index.html"
           test -d "$RUNNER_TEMP/crudo-preview/assets"
-          mkdir -p preview/v0.3.0-terrain
-          cp -a "$RUNNER_TEMP/crudo-preview/." preview/v0.3.0-terrain/
-          printf '%s\n' 'CRUDO v0.3.0 experimental preview. Non-commercial evaluation only. Data rights review pending. Stable game remains separate.' > preview/v0.3.0-terrain/README.txt
-          git add -- preview/v0.3.0-terrain
+          mkdir -p preview/v0.3.0-landscape
+          cp -a "$RUNNER_TEMP/crudo-preview/." preview/v0.3.0-landscape/
+          printf '%s\n' 'CRUDO v0.3.0 experimental preview. Non-commercial evaluation only. Data rights review pending. Stable game remains separate.' > preview/v0.3.0-landscape/README.txt
+          git add -- preview/v0.3.0-landscape
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "publish: isolated CRUDO terrain preview"
+          git commit -m "publish: isolated CRUDO natural landscape preview"
           git push origin HEAD:main

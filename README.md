@@ -36,3 +36,5 @@ Validación del terreno ampliado: [CI 46722608691](https://github.com/zeggafmami
 
 ### Paisaje natural 2 km
 Terreno sintético original de 2048×2048 m (4,19 km²), resolución de 4 m y 64 teselas de 256 m. Valle sinuoso, cordilleras asimétricas, ruido multiescala con deformación de dominio y crestas, color según humedad estimada, pendiente y altura, textura procedural de detalle y normales continuas. No es un mapa topográfico real ni simula erosión física. Vista general y cámara local; cuadrícula opcional, cimientos y tuberías siguen la superficie. Sin nuevas dependencias ni recursos externos.
+
+Validación: https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46723680363. Publicación de prueba independiente, condicionada al CI correcto: https://zeggafmamine-dot.github.io/CRUDO/preview/v0.3.0-landscape/ .
