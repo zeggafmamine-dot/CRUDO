@@ -1,6 +1,6 @@
 # CRUDO — Earth Engine
 
-Prototipo v0.2.0 del motor gráfico de CRUDO, simulador de la industria petrolera.
+Prototipo v0.2.1 del motor gráfico de CRUDO, simulador de la industria petrolera.
 
 ## Ejecutar en Windows
 
@@ -23,9 +23,9 @@ Abre http://localhost:8000 en Chrome o Edge. También puedes descargar el ZIP de
 - Visualización bajo demanda y niveles de detalle del motor.
 - Sin dependencias npm ni compilación en esta primera prueba.
 
-## Relieve suave (v0.2)
+## Relieve suave sombreado (v0.2.1)
 
-Activado automáticamente, sin token Cesium ion. El módulo `terrain.js` usa datos de elevación Terrarium (Mapzen / AWS Terrain Tiles), con resolución máxima de fuente zoom 4 (unos 9,8 km por píxel en el ecuador). Interpolación bilineal, cuadrículas de 33 × 33 y factor vertical 0,65. Las elevaciones negativas se limitan a cero; los polos más allá de ±85° se aproximan. El mapa base Natural Earth II no cambia. El relieve está simplificado y no es apto para cálculos de ingeniería.
+Activado automáticamente, sin token Cesium ion. El módulo `terrain.js` usa datos de elevación Terrarium (Mapzen / AWS Terrain Tiles), con resolución máxima de geometría zoom 7 (unos 1,22 km por píxel en el ecuador) y cartografía sombreada hasta zoom 8 (unos 610 m por píxel). Interpolación bilineal, cuadrículas de 33 × 33 y factor vertical 0,85. Las elevaciones negativas se limitan a cero; los polos más allá de ±85° se aproximan. Natural Earth II queda debajo de la cartografía sombreada generada con las elevaciones. La clasificación agua/tierra por altura es aproximada y puede confundir depresiones terrestres. El botón Ver relieve de los Alpes permite inspeccionar la geometría con cámara inclinada; se comprueba una elevación al iniciar. El relieve está simplificado y no es apto para cálculos de ingeniería.
 
 Si no responde el proveedor de elevaciones, el motor usa datos más gruesos o el elipsoide plano, con aviso en la interfaz.
 
