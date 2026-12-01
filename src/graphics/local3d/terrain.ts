@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import {realMap} from "../../construction/real-map.js";
 import {HALF,GRID,TILE,vertexHeight,surface,smooth,noise} from "../../construction/terrain.ts";
 // Public CC0 preview of 3DTexel's Small Rock Grass (Lucas Anton Gomez).
 // Use luminance detail only, preserving the existing biome vertex colours.
@@ -36,14 +37,16 @@ export function createTerrain(onReady:()=>void=()=>{}){
  const group=new THREE.Group(),grid=new THREE.Group(),tiles:THREE.Mesh[]=[];
  const green=new THREE.Color("#47683c"),meadow=new THREE.Color("#839658"),dry=new THREE.Color("#a6a073"),earth=new THREE.Color("#947c60"),rock=new THREE.Color("#777a73"),peak=new THREE.Color("#b5b4aa");
  const color=new THREE.Color(),normal=new THREE.Vector3();
- const texture=groundTexture(onReady);
- const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,map:texture});
+ const photo=realMap.photo;
+ const texture=photo?new THREE.DataTexture(new Uint8Array(photo.data),photo.width,photo.height):groundTexture(onReady);
+ if(photo){texture.colorSpace=THREE.SRGBColorSpace;texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.anisotropy=4;texture.needsUpdate=true;}
+ const material=new THREE.MeshStandardMaterial({vertexColors:!photo,roughness:1,map:texture});
  const gridMaterial=new THREE.LineBasicMaterial({color:"#4c4a36",transparent:true,opacity:.43,depthWrite:false});
  function build(x0:number,z0:number,step:number){
   const n=TILE/step,pos:number[]=[],colors:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[],lines:number[]=[];
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const x=x0+i*step,z=z0+j*step,y=vertexHeight(x,z),s=surface(x,z);
-   pos.push(x,y,z);uv.push(x/28,z/28);
+   pos.push(x,y,z);uv.push(...(photo?[(x+HALF)/(2*HALF),(z+HALF)/(2*HALF)]:[x/28,z/28]));
    normal.set(-s.dx,1,-s.dz).normalize();normals.push(normal.x,normal.y,normal.z);
    const variation=.30*s.moisture+.24*s.detail+.10*noise(x/12,z/12);
    color.copy(green).lerp(meadow,smooth(-.46,.38,variation));
@@ -70,6 +73,7 @@ export function createTerrain(onReady:()=>void=()=>{}){
   regions.push({x,z,...tile});group.add(tile.mesh);grid.add(tile.lines);tiles.push(tile.mesh);
  }
  function refine(x:number,z:number){
+  if(realMap.height)return null;
   const t=regions.find(t=>x>=t.x&&x<=t.x+TILE&&z>=t.z&&z<=t.z+TILE);
   if(!t)return null;
   // Only for a construction click, never during camera movement.
