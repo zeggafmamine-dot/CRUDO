@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.9
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.2.0
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -54,3 +54,8 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - Añade localmente 102 códigos nacionales con primera observación anual positiva de producción petrolífera en la serie histórica 1900–2024 de OWID (Energy Institute, Etemad & Luciani y EIA), https://ourworldindata.org/grapher/oil-production-by-country ; instantánea CSV pública de https://github.com/eamironenko/World-Oil-Production-PowerBI, blob 5dd56be5006f606fe030a1674588b9bff83bcc52. No se copian volúmenes; primera observación positiva no equivale a fecha real de primer descubrimiento o inicio de producción. La definición de petróleo de la serie incluye otros líquidos según la fuente. El conjunto no asegura exhaustividad universal. 
 - Una frontera se engrosa si hay descubrimiento de campo o evidencia nacional de producción ya registrada. No se inventan zonas si solo hay evidencia nacional. La asignación geográfica histórica mantiene prioridad; cuando no hay polígono en el punto, se usa el país documentado solo si coincide de forma única con una entidad histórica presente. Los campos marítimos sin coincidencia y las entidades sin correspondencia quedan sin asignar. Se etiqueta la atribución por país, no una delimitación marítima precisa. No se asigna a un país moderno inexistente en la época.
 - Catálogos locales independientes de GEM; no hay puntos visibles. Se conserva el calendario de 1866, el zoom y el rendimiento. Pruebas de sintaxis y recuentos realizadas; ejecución y cobertura visual aún sin verificar.
+
+## v0.2.0 — Industrial Gold
+- Rediseño visual: interfaz carbón y acero, botones de latón, tipografía de fecha monoespaciada, logotipo con torre petrolífera en SVG integrado, paneles con bordes dorados.
+- Mapa de paleta mineral (mar acero oscuro, tierras arena y latón, desiertos oro apagado, montañas piedra, llanuras oliva). Leyenda sincronizada. Fronteras petrolíferas negras de 3 px y selección dorada.
+- CSS simplificado y adaptable a pantallas pequeñas. Sin fuentes remotas, imágenes ni nuevas dependencias. Se conservan calendario, datos históricos y funciones del mapa. Verificada sintaxis y correspondencia de IDs; comprobación visual en navegador pendiente.

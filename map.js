@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const fail=e=>{$("error").hidden=false;$("error").textContent="No se pudo cargar el mapa: "+e.message+". Recarga la página.";};
 try{
  if(!window.d3||!window.topojson)throw Error("bibliotecas no disponibles");
- const W=1600,H=800,MAX=8,SEA="#91b9cd";
+ const W=1600,H=800,MAX=8,SEA="#34454e";
  const canvas=$("map"),ctx=canvas.getContext("2d",{alpha:false});
  if(!ctx||!window.Path2D)throw Error("Canvas 2D no disponible");
  const target=d3.select(canvas),hit=document.createElement("canvas").getContext("2d");
@@ -25,10 +25,10 @@ try{
   return f;
  }
  const name=f=>f.properties?.name||f.properties?.Name||f.properties?.NAME||"Territorio";
- const palette=["#d9d9b6","#d9cdb5","#d4d9bd","#c9d6c3","#ded7bd","#e0cebc","#cbd8cf","#d9d1c5"];
- function fill(f){if(f.id==="010"||name(f)==="Antarctica")return "#e5e9e9";let h=0;for(const c of (f.properties?.SUBJECTO||name(f)))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
+ const palette=["#cbb587","#c2af8a","#b9b9a2","#aaa990","#d4c09a","#c4a482","#b0b8b1","#c5b7a3"];
+ function fill(f){if(f.id==="010"||name(f)==="Antarctica")return "#d7dcda";let h=0;for(const c of (f.properties?.SUBJECTO||name(f)))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
  function tint(f){const c=String(f.properties?.featurecla||f.properties?.FEATURECLA||"").toLowerCase();
-  if(/desert/.test(c))return "#dfc899";if(/mountain|range|plateau|highland|upland/.test(c))return "#b3a08d";if(/plain|lowland|basin|valley|depression|steppe/.test(c))return "#c2d1ae";if(/ice|glacier/.test(c))return "#e5e9e9";return null;}
+  if(/desert/.test(c))return "#d9b36b";if(/mountain|range|plateau|highland|upland/.test(c))return "#978574";if(/plain|lowland|basin|valley|depression|steppe/.test(c))return "#b8b58c";if(/ice|glacier/.test(c))return "#d7dcda";return null;}
  function record(f,color,withLabel=false){
   const d=path(f);if(!d)return null;
   const b=path.bounds(f);
@@ -44,21 +44,21 @@ try{
  const intersects=(b,v)=>b[1][0]>=v[0][0]&&b[0][0]<=v[1][0]&&b[1][1]>=v[0][1]&&b[0][1]<=v[1][1];
  function drawVectors(c,detail,view,scale){
   c.lineJoin="round";c.lineCap="round";
-  if(historical&&land){c.fillStyle="#d9d9b6";c.fill(land.p);}
+  if(historical&&land){c.fillStyle="#cbb587";c.fill(land.p);}
   for(const a of countries)if(intersects(a.b,view)){c.fillStyle=a.color;c.fill(a.p);}
   if(land&&physical.length){
    c.save();c.clip(land.p);c.globalAlpha=.8;
    for(const a of physical)if(intersects(a.b,view)){c.fillStyle=a.color;c.fill(a.p);}
    c.restore();
   }
-  c.strokeStyle="#506264";c.lineWidth=.65/scale;
+  c.strokeStyle="#6c6252";c.lineWidth=.65/scale;
   if(detail&&!historical){
    for(const a of regions)if(intersects(a.b,view))c.stroke(a.p);
    if(stateLines&&intersects(stateLines.b,view))c.stroke(stateLines.p);
   }
-  c.strokeStyle="#374a4b";c.lineWidth=.7/scale;
+  c.strokeStyle="#51483c";c.lineWidth=.7/scale;
   for(const a of countries)if(intersects(a.b,view))c.stroke(a.p);
-  if(national){c.strokeStyle="#344548";c.lineWidth=1.05/scale;c.stroke(national.p);}
+  if(national){c.strokeStyle="#55483b";c.lineWidth=1.05/scale;c.stroke(national.p);}
  }
  function bitmap(detail){
   const b=document.createElement("canvas");
@@ -181,7 +181,7 @@ try{
  }
  function drawOilBorders(c,view,s){
   c.save();
-  c.strokeStyle="#181818";c.lineWidth=2.8/s;c.lineJoin="round";c.lineCap="round";
+  c.strokeStyle="#111213";c.lineWidth=3.0/s;c.lineJoin="round";c.lineCap="round";
   for(const key of oilByTerritory.keys()){
    const group=territoryGroups.get(key);if(!group)continue;
    for(const a of group.parts)if(intersects(a.b,view))c.stroke(a.p);
@@ -191,7 +191,7 @@ try{
  function drawSelection(c,view,s){
   const group=territoryGroups.get(selectedKey);
   if(!group)return;
-  c.save();c.fillStyle="rgba(255,208,92,.16)";c.strokeStyle="#e0a52e";c.lineWidth=1.5/s;
+  c.save();c.fillStyle="rgba(238,180,69,.20)";c.strokeStyle="#dba23d";c.lineWidth=1.5/s;
   for(const a of group.parts)if(intersects(a.b,view)){c.fill(a.p);c.stroke(a.p);}
   c.restore();
  }
@@ -228,7 +228,7 @@ try{
    const state=set===stateLabels;
    c.font=(state?"500 ":"650 ")+(state?11:12)+"px system-ui,sans-serif";
    c.textAlign="center";c.textBaseline="middle";
-   c.fillStyle=state?"#4a4b43":"#25373b";c.strokeStyle="#f5f2e3";c.lineWidth=2;
+   c.fillStyle=state?"#453d31":"#302a22";c.strokeStyle="#e7d8b9";c.lineWidth=2;
    for(const a of set){
     if(count>=90)break;
     if(a.area*t.k*t.k<(state?480:t.k<1.6?620:400))continue;
