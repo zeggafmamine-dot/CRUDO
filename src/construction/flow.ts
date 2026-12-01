@@ -1,5 +1,6 @@
 import type {Building,Entity,Point} from "./sandbox.ts";
 import {normalizeLevel} from "./buildings.ts";
+import {pipeNodes,pointKey} from "./pipes.ts";
 export type Signal="green"|"red"|"yellow";
 export const WELL_RATE=[120,240,480,750,1100,1600,2300,3200,4500,6400];
 export const STORAGE_CAPACITY=[240,600,1200,2200,4000,7000,11000,17000,26000,40000];
@@ -15,7 +16,7 @@ export function pipeSpec(level=1){return PIPE_LEVELS[Math.max(1,Math.min(5,Numbe
 export function wellRate(level=1){return WELL_RATE[normalizeLevel(level)-1];}
 export function storageCapacity(level=1){return STORAGE_CAPACITY[normalizeLevel(level)-1];}
 export interface Reading {signal:Signal;rate:number;limit:number;stock:number;blocked:number;running:boolean}
-const key=(p:Point)=>p.x+":"+p.z;
+const key=pointKey;
 const EPS=1e-7;
 // Undirected network; both directions share one physical pipe capacity. Allocate
 // in stable construction order, with paths chosen by breadth-first search.
@@ -28,12 +29,15 @@ export function simulate(entities:Entity[],days:number):Map<string,Reading>{
  const wells=buildings.filter(e=>e.kind==="well"),tanks=buildings.filter(e=>e.kind==="storage");
  const pipes=entities.filter(e=>e.kind==="pipeline");
  const adjacency=new Map<string,{to:string;id:string}[]>();
- const remaining=new Map<string,number>(),used=new Map<string,number>();
+ const remaining=new Map<string,number>(),used=new Map<string,number>(),segments=new Map<string,string[]>();
  const readings=new Map<string,Reading>(),available=new Map<string,number>();
  for(const p of pipes){
-  const a=key(p.from),b=key(p.to);
-  for(const [from,to] of [[a,b],[b,a]]){const list=adjacency.get(from)??[];list.push({to,id:p.id});adjacency.set(from,list);}
-  remaining.set(p.id,pipeSpec(p.level).capacity*dt);used.set(p.id,0);
+  const nodes=pipeNodes(p),ids:string[]=[];
+  for(let i=1;i<nodes.length;i++){
+   const a=key(nodes[i-1]),b=key(nodes[i]),id=p.id+"#"+i;ids.push(id);
+   for(const [from,to] of [[a,b],[b,a]]){const list=adjacency.get(from)??[];list.push({to,id});adjacency.set(from,list);}
+   remaining.set(id,pipeSpec(p.level).capacity*dt);used.set(id,0);
+  }segments.set(p.id,ids);
  }
  for(const t of tanks){const cap=storageCapacity(t.level),stock=Math.max(0,Math.min(cap,t.stock??0));
   readings.set(t.id,{signal:t.running===false?"red":"green",rate:0,limit:cap,stock,blocked:0,running:t.running!==false});
@@ -76,6 +80,6 @@ export function simulate(entities:Entity[],days:number):Map<string,Reading>{
   }
  }
  for(const t of tanks){const r=readings.get(t.id)!;r.stock=Math.min(r.limit,r.stock);if(days)t.stock=r.stock;}
- for(const p of pipes){const limit=pipeSpec(p.level).capacity,rate=(used.get(p.id)??0)/dt;readings.set(p.id,{signal:rate<=EPS?"red":rate>=limit-EPS?"yellow":"green",rate,limit,stock:0,blocked:0,running:true});}
+ for(const p of pipes){const limit=pipeSpec(p.level).capacity,rate=Math.max(0,...(segments.get(p.id)??[]).map(id=>used.get(id)??0))/dt;readings.set(p.id,{signal:rate<=EPS?"red":rate>=limit-EPS?"yellow":"green",rate,limit,stock:0,blocked:0,running:true});}
  return readings;
 }

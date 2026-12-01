@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {addJunction,intersections,pipePath,bridgeFor,pipeBlocked,upgradeAllowed} from "../src/construction/pipes.ts";
+import {simulate} from "../src/construction/flow.ts";
+import {canPlace} from "../src/construction/sandbox.ts";
+const p=(x,z)=>({x,z}),pipe=(id,from,to)=>({id,kind:"pipeline",from,to,level:2});
+test("crossing may join or remain isolated with an elevated vertical bridge",()=>{
+ const a=pipe("a",p(-30,0),p(30,0)),b=pipe("b",p(0,-30),p(0,30)),c=intersections(b.from,b.to,[a]).hits[0];assert.deepEqual(c.at,p(0,0));
+ const well={id:"w",kind:"well",at:a.from,level:1},tank={id:"t",kind:"storage",at:b.to,level:3};
+ assert.equal(simulate([well,tank,a,b],1).get("w").rate,0);
+ const joined=[addJunction(a,c.at),addJunction(b,c.at)];
+ assert.equal(simulate([well,tank,...joined],1).get("w").rate,120);
+ const over={...b,bridges:[bridgeFor(a,c.at)]},path=pipePath(over,1.4);
+ assert.ok(path.some((q,i)=>i&&q.x===path[i-1].x&&q.z===path[i-1].z&&q.y>path[i-1].y+1));
+ assert.ok(path.some((q,i)=>i&&q.x===path[i-1].x&&q.z===path[i-1].z&&q.y<path[i-1].y-1));
+ assert.equal(simulate([well,tank,a,over],1).get("w").rate,0);
+});
+test("junction at pipe interior, overlapping lines, building obstacle and upgrade space",()=>{
+ const a=pipe("a",p(-30,0),p(30,0));assert.equal(intersections(p(0,-30),p(0,0),[a]).hits.length,1);assert.equal(intersections(p(-15,0),p(40,0),[a]).overlap,true);
+ const b={id:"b",kind:"well",at:p(0,0),level:1};assert.equal(pipeBlocked([b],a.from,a.to),true);assert.equal(pipeBlocked([b],b.at,a.to),false);
+ const other={id:"o",kind:"storage",at:p(12,0),level:1};assert.equal(canPlace([other],"well",b.at,10),false);
+ assert.equal(upgradeAllowed([pipe("q",p(-30,12),p(30,12))],b,10),false);
+});

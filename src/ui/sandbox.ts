@@ -1,6 +1,7 @@
 import {el} from "./dom.ts";
 import {BUILDINGS,buildingSpec,type BuildingKind} from "../construction/buildings.ts";
 import {PIPE_LEVELS,pipeSpec,wellRate,storageCapacity,type Reading} from "../construction/flow.ts";
+import type {Crossing} from "../construction/pipes.ts";
 import {counts,type Entity,type Tool} from "../construction/sandbox.ts";
 import {SANDBOX_MAPS,type SandboxMapId} from "../construction/real-map.js";
 import type {IndustrialSandbox} from "../graphics/local3d/scene.ts";
@@ -14,6 +15,7 @@ export function mountSandbox(onExit:()=>void){
  const levelSelect=el<HTMLSelectElement>("sandboxLevel"),levelPanel=el("sandboxLevelPanel"),levelInfo=el("sandboxLevelInfo");
  const pipePanel=el("sandboxPipePanel"),pipeSelect=el<HTMLSelectElement>("sandboxPipeLevel"),pipeInfo=el("sandboxPipeInfo");
  const inspector=el("sandboxInspector"),inspectTitle=el("sandboxInspectTitle"),inspectState=el("sandboxInspectState"),inspectStats=el("sandboxInspectStats"),toggle=el<HTMLButtonElement>("sandboxToggleRunning"),changePipe=el<HTMLSelectElement>("sandboxChangePipe");
+ const upgrade=el<HTMLButtonElement>("sandboxUpgrade"),drain=el<HTMLButtonElement>("sandboxDrain"),speed=el<HTMLSelectElement>("sandboxSpeed"),crossDialog=el<HTMLDialogElement>("sandboxCrossing"),crossText=el("sandboxCrossText"),join=el<HTMLButtonElement>("sandboxCrossJoin"),bridge=el<HTMLButtonElement>("sandboxCrossBridge");
  const format=(n:number)=>Math.round(n).toLocaleString("es-ES");
  const options=()=>PIPE_LEVELS.map((p,i)=>new Option("N"+(i+1)+" · "+p.name,String(i+1)));
  pipeSelect.replaceChildren(...options());changePipe.replaceChildren(...options());
@@ -30,9 +32,12 @@ export function mountSandbox(onExit:()=>void){
  }
  levelSelect.onchange=()=>{if(activeTool==="well"||activeTool==="storage"){levels[activeTool]=Number(levelSelect.value);describe(activeTool);scene?.setLevel(levels[activeTool]);}};
  pipeSelect.onchange=()=>{pipeInfo.textContent=format(pipeSpec(Number(pipeSelect.value)).capacity)+" bbl/día";scene?.setPipeLevel(Number(pipeSelect.value));};
+ upgrade.onclick=()=>scene?.upgradeSelected();drain.onclick=()=>scene?.drainSelected();speed.onchange=()=>scene?.setSpeed(Number(speed.value));
  toggle.onclick=()=>scene?.toggleSelected();changePipe.onchange=()=>scene?.changeSelectedPipe(Number(changePipe.value));
- function inspect(entity:Entity|null,r:Reading|null){
+ function inspect(entity:Entity|null,r:Reading|null,canUpgrade=false){
   inspector.hidden=!entity||!r;if(!entity||!r)return;
+  if(activeTool!=="operate"&&activeTool!=="navigate"){activeTool="operate";for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.buildTool==="operate"));levelPanel.hidden=true;pipePanel.hidden=true;}
+  upgrade.hidden=entity.kind==="pipeline";upgrade.disabled=!canUpgrade;upgrade.textContent=(entity.level??1)>=10?"Nivel máximo":canUpgrade?"Mejorar al nivel "+((entity.level??1)+1):"Sin espacio para mejorar";drain.hidden=entity.kind!=="storage";
   inspectTitle.textContent=entity.kind==="pipeline"?"Tubería N"+(entity.level??1):buildingSpec(entity.kind,entity.level).name+" · N"+(entity.level??1);
   inspectState.dataset.signal=r.signal;
   inspectState.textContent=entity.kind==="pipeline"?(r.rate===0?"Sin flujo":r.signal==="yellow"?"Caudal máximo":"Transportando"):r.signal==="red"?"Parado":r.signal==="yellow"?(entity.kind==="well"?"Producción limitada":"Lleno · sigue llegando crudo"):"En marcha";
@@ -41,12 +46,16 @@ export function mountSandbox(onExit:()=>void){
   changePipe.hidden=entity.kind!=="pipeline";if(entity.kind==="pipeline")changePipe.value=String(entity.level??1);
  }
  for(const b of buttons)b.onclick=()=>select(b.dataset.buildTool as Tool);
- function exit(){generation++;controller?.abort();controller=null;inspector.hidden=true;scene?.dispose();scene=null;canvasHost.replaceChildren();screen.hidden=true;onExit();}
+ function askCrossing(c:Crossing,allowBridge:boolean):Promise<"join"|"bridge"|"cancel">{
+  crossText.textContent="Cruce en "+Math.round(c.at.x)+", "+Math.round(c.at.z)+" m. "+(c.raised?"La tubería existente está elevada.":"Elige si ambas redes compartirán el petróleo.");join.disabled=c.raised;bridge.disabled=!allowBridge;
+  return new Promise(resolve=>{crossDialog.returnValue="cancel";crossDialog.addEventListener("close",()=>{const v=crossDialog.returnValue;resolve(v==="join"||v==="bridge"?v:"cancel");},{once:true});crossDialog.showModal();});
+ }
+ function exit(){if(crossDialog.open)crossDialog.close("cancel");generation++;controller?.abort();controller=null;inspector.hidden=true;scene?.dispose();scene=null;canvasHost.replaceChildren();screen.hidden=true;onExit();}
  el("sandboxExit").onclick=exit;
  el("sandboxUndo").onclick=()=>scene?.undo();
  el("sandboxResetCamera").onclick=()=>scene?.resetCamera();
  el("sandboxOverview").onclick=()=>scene?.overview();
- document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!screen.hidden){e.preventDefault();e.stopImmediatePropagation();exit();}},true);
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!screen.hidden){if(crossDialog.open){e.preventDefault();e.stopImmediatePropagation();crossDialog.close("cancel");return;}e.preventDefault();e.stopImmediatePropagation();exit();}},true);
  return async function enter(mapId:SandboxMapId){
   controller?.abort();const abort=new AbortController();controller=abort;
   const id=++generation;screen.hidden=false;status.textContent="Preparando relieve y motor gráfico…";el("sandboxBackend").textContent="";el("sandboxMapTitle").textContent=SANDBOX_MAPS[mapId].title+" · 3.072 × 3.072 m";
@@ -55,9 +64,9 @@ export function mountSandbox(onExit:()=>void){
   const canvas=document.createElement("canvas");canvas.id="sandboxCanvas";canvas.dataset.map=mapId;canvas.setAttribute("aria-label","Terreno industrial 3D");canvasHost.replaceChildren(canvas);
   try{
    const {IndustrialSandbox}=await import("../graphics/local3d/scene.ts");
-   const instance=await IndustrialSandbox.create(canvas,entities[mapId],(next,message)=>{if(id!==generation)return;entities[mapId]=next;const n=counts(next);el("sandboxCounts").textContent=n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías";status.textContent=message;},mapId,abort.signal,(entity,reading)=>{if(id===generation)inspect(entity,reading);});
+   const instance=await IndustrialSandbox.create(canvas,entities[mapId],(next,message)=>{if(id!==generation)return;entities[mapId]=next;const n=counts(next);el("sandboxCounts").textContent=n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías";status.textContent=message;},mapId,abort.signal,(entity,reading,canUpgrade)=>{if(id===generation)inspect(entity,reading,canUpgrade);},askCrossing);
    if(id!==generation){instance.dispose();return;}
-   scene=instance;instance.setGrid(gridVisible);el("sandboxBackend").textContent=instance.backend;
+   scene=instance;instance.setGrid(gridVisible);instance.setSpeed(Number(speed.value));el("sandboxBackend").textContent=instance.backend;
    for(const b of buttons)b.disabled=false;levelSelect.disabled=false;select("well");
   }catch(e){if(id===generation)status.textContent="No se pudo iniciar la escena 3D: "+String(e);}
  };

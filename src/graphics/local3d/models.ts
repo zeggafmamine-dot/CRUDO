@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
-import {buildingFootprint,type Entity,type Point} from "../../construction/sandbox.ts";
+import {buildingFootprint,type Building,type Pipe,type Entity,type Point} from "../../construction/sandbox.ts";
+import {pipePath,pipeNodes} from "../../construction/pipes.ts";
 import {pipeSpec,type Signal} from "../../construction/flow.ts";
 import {buildingSpec,normalizeLevel,type BuildingSpec} from "../../construction/buildings.ts";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
@@ -113,17 +114,19 @@ function batch(root:THREE.Group){
   merged.computeBoundingSphere();root.add(new THREE.Mesh(merged,material));
  }
 }
-function pipe(root:THREE.Group,from:Point,to:Point,level=1){
- const r=pipeSpec(level).radius,clearance=Math.max(.95,r+.45);
- const points=routePoints(from,to).map(p=>new THREE.Vector3(p.x,p.y+clearance-.95,p.z));
+function pipe(root:THREE.Group,p:Pipe,buildings:Building[]){
+ const r=pipeSpec(p.level).radius,clearance=Math.max(.95,r+.45);
+ const points=pipePath(p,clearance,buildings).map(p=>new THREE.Vector3(p.x,p.y,p.z));
+ if(points.length<2)return;
+ // Straight segments and elbows, including genuinely vertical risers.
  const path=new THREE.CurvePath<THREE.Vector3>();
- for(let i=1;i<points.length;i++)path.add(new THREE.LineCurve3(points[i-1],points[i]));
- const tube=new THREE.Mesh(new THREE.TubeGeometry(path,Math.max(1,points.length*2),r,8,false),mat(dark));root.add(tube);
- const n=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/12));
- const supports=new THREE.InstancedMesh(new THREE.BoxGeometry(Math.max(.85,r*2),clearance-r,Math.max(.85,r*2)),mat(steel),n+1);
- const matrix=new THREE.Matrix4();
- for(let i=0;i<=n;i++){const t=i/n,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;matrix.makeTranslation(x,heightAt(x,z)+(clearance-r)/2,z);supports.setMatrixAt(i,matrix);}supports.instanceMatrix.needsUpdate=true;root.add(supports);
- for(const p of [points[0],points[points.length-1]])cylinder(root,r+.2,r+.2,.24,p.x,p.y,p.z,gold,16);
+ for(let i=1;i<points.length;i++)if(points[i].distanceToSquared(points[i-1])>1e-9)path.add(new THREE.LineCurve3(points[i-1],points[i]));
+ const tube=new THREE.Mesh(new THREE.TubeGeometry(path,Math.max(12,points.length*3),r,8,false),mat(dark));root.add(tube);
+ // Exact vertical legs and corners are visible even if tube sampling skips a short elbow.
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(Math.hypot(a.x-b.x,a.z-b.z)<1e-6&&Math.abs(a.y-b.y)>.05){beam(root,a,b,r,dark);for(const q of [a,b]){const elbow=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),mat(dark));elbow.position.copy(q);root.add(elbow);}}}
+ for(let i=0;i<points.length;i+=6){const q=points[i],ground=heightAt(q.x,q.z),h=q.y-r-ground;if(h>.05)box(root,Math.max(.7,r*2),h,Math.max(.7,r*2),q.x,ground+h/2,q.z,steel);}
+ for(const q of [points[0],points[points.length-1]])cylinder(root,r+.2,r+.2,.24,q.x,q.y,q.z,gold,16);
+ for(const q of pipeNodes(p).slice(1,-1))cylinder(root,r+.28,r+.28,.5,q.x,heightAt(q.x,q.z)+clearance,q.z,gold,12);
 }
 const lampColors:Record<Signal,number>={red:0xff3434,yellow:0xffd12c,green:0x35ef66};
 function addSignal(root:THREE.Group,s:BuildingSpec){
@@ -144,9 +147,9 @@ export function setSignal(root:THREE.Group,state:Signal){
  root.traverse(o=>{if(o.userData.signalLamp){const m=o as THREE.Mesh<THREE.SphereGeometry,THREE.MeshBasicMaterial>;const signal=o.userData.signalLamp as Signal;m.material.color.setHex(signal===state?lampColors[signal]:0x242726);}});
  return true;
 }
-export function model(entity:Entity):THREE.Group{
+export function model(entity:Entity,buildings:Building[]=[]):THREE.Group{
  const root=new THREE.Group();
- if(entity.kind==="pipeline")pipe(root,entity.from,entity.to,entity.level);
+ if(entity.kind==="pipeline")pipe(root,entity,buildings);
  else{
   const {x,z}=entity.at,level=normalizeLevel(entity.level),s=buildingSpec(entity.kind,level),f=buildingFootprint(entity.at,entity.kind,level);
   if(entity.kind==="well")well(root,level,s);else storage(root,level,s);
