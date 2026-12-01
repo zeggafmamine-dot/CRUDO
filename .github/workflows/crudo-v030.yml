@@ -14,7 +14,9 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'develop/v0.3.0'
     runs-on: ubuntu-24.04
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,8 +26,20 @@ jobs:
         run: npm ci --no-audit --no-fund
       - run: npm run test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Install Chromium with bounded retry
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! timeout 150 npx playwright install chromium; then
+            timeout 150 npx playwright install --with-deps chromium
+          fi
+      - name: Browser prerequisites check
+        timeout-minutes: 2
+        run: node --input-type=module -e 'import { chromium } from "@playwright/test"; const b = await chromium.launch({headless:true}); await b.close();' || timeout 90 npx playwright install-deps chromium
+      - name: Browser regression tests
+        timeout-minutes: 8
+        run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,6 +63,7 @@ jobs:
         with:
           path: dist/
   db-schema:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'develop/v0.3.0'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -68,6 +83,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d crudo_test -v ON_ERROR_STOP=1 -f tests/db/setup.sql -f supabase/drafts/initial.sql -f tests/db/rls.sql
   live-data:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'develop/v0.3.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     continue-on-error: true
@@ -92,3 +108,51 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  publish-preview:
+    needs: [verify, db-schema]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop/v0.3.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: crudo-preview-publication
+      cancel-in-progress: false
+    steps:
+      - name: Download verified build from this same execution
+        uses: actions/download-artifact@v4
+        with:
+          name: crudo-web-build
+          path: ${{ runner.temp }}/crudo-preview
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Publish isolated preview directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never publish an older build after a newer development push.
+          git fetch origin refs/heads/develop/v0.3.0
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "Superseded by a newer development commit; skipping preview publication."
+            exit 0
+          fi
+          test -f "$RUNNER_TEMP/crudo-preview/index.html"
+          test -d "$RUNNER_TEMP/crudo-preview/assets"
+          mkdir -p preview/v0.3.0-large
+          cp -a "$RUNNER_TEMP/crudo-preview/." preview/v0.3.0-large/
+          printf '%s\n' 'CRUDO v0.3.0 experimental preview. Non-commercial evaluation only. Data rights review pending. Stable game remains separate.' > preview/v0.3.0-large/README.txt
+          git add -- preview/v0.3.0-large
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "publish: CRUDO CC0 terrain preview"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main
+            git fetch origin refs/heads/develop/v0.3.0
+            if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then exit 0; fi
+          done
+          exit 1

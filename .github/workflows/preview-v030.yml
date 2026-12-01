@@ -1,7 +1,5 @@
-name: Publish v0.3.0 test preview
+name: Manual recovery — publish verified v0.3.0 preview
 on:
-  push:
-    branches: ['develop/v0.3.0']
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,7 +9,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preview:
+    if: github.ref == 'refs/heads/develop/v0.3.0'
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Find and require successful verification of this exact commit
         id: verified
@@ -20,14 +20,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          run_id=''
-          for i in {1..60}; do
-            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow crudo-v030.yml --branch develop/v0.3.0 --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId // empty')
-            if [[ -n "$run_id" ]]; then break; fi
-            sleep 5
-          done
-          test -n "$run_id"
-          timeout 900 gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 5
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow crudo-v030.yml --branch develop/v0.3.0 --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -z "$run_id" ]]; then
+            echo "No successful verification for this exact commit; no publication performed."
+            exit 1
+          fi
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
       - name: Download already verified build
         uses: actions/download-artifact@v4
@@ -43,6 +40,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Never publish an older build after a newer development push.
+          git fetch origin refs/heads/develop/v0.3.0
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "Superseded by a newer development commit; skipping preview publication."
+            exit 0
+          fi
           test -f "$RUNNER_TEMP/crudo-preview/index.html"
           test -d "$RUNNER_TEMP/crudo-preview/assets"
           mkdir -p preview/v0.3.0-large
@@ -53,4 +56,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "publish: CRUDO CC0 terrain preview"
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main
+            git fetch origin refs/heads/develop/v0.3.0
+            if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then exit 0; fi
+          done
+          exit 1
