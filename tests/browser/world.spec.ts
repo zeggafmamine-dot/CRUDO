@@ -18,8 +18,8 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  await mockSources(page);
  await page.goto("/?gpu=webgl");
  await page.getByRole("button",{name:"Nueva partida"}).click();
- await expect(page.locator(".scenario-card")).toHaveCount(8);
- await page.locator(".scenario-card").filter({hasText:"1866"}).click();
+ await expect(page.locator("#scenarioGrid .scenario-card")).toHaveCount(8);
+ await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
  await expect(page.locator("#introTitle")).toContainText("Los pioneros");
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.getByRole("button",{name:"Comenzar la partida"}).click();
@@ -38,7 +38,7 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  await page.reload();await expect(page.locator("#loadGame")).toBeVisible();
  await page.locator("#loadGame").click();await expect(page.locator("#year")).toHaveText(date!);
  await page.locator("#openMenu").click();await page.locator("#newGame").click();
- page.once("dialog",d=>d.accept());await page.locator(".scenario-card").filter({hasText:"1900"}).click();
+ page.once("dialog",d=>d.accept());await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1900"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.locator("#beginScenario").click();await expect(page.locator("#year")).toHaveText("01/01/1900");
 });
@@ -47,13 +47,13 @@ test("automatic fallback with no WebGPU adapter",async({page})=>{
  await mockSources(page);
  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined,configurable:true}));
  await page.goto("/");
- await page.locator("#newGame").click();await page.locator(".scenario-card").filter({hasText:"1866"}).click();
+ await page.locator("#newGame").click();await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.locator("#beginScenario").click();await expect(page.locator("#status")).toContainText("WebGL 2");
 });
 test("default GPU backend initializes",async({page})=>{
  await mockSources(page);await page.goto("/");
- await page.locator("#newGame").click();await page.locator(".scenario-card").filter({hasText:"1866"}).click();
+ await page.locator("#newGame").click();await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.locator("#beginScenario").click();
  await expect(page.locator("#status")).toHaveText(/Motor (WebGPU|WebGL 2) · listo/);
