@@ -7,7 +7,7 @@ import {heightAt,routePoints} from "../../construction/terrain.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
- private camera=new THREE.PerspectiveCamera(48,1,.3,3500);
+ private camera=new THREE.PerspectiveCamera(48,1,.3,6500);
  private controls:OrbitControls;
  private ray=new THREE.Raycaster();
  private terrain=createTerrain();
@@ -24,14 +24,14 @@ export class IndustrialSandbox {
  private constructor(private canvas:HTMLCanvasElement,renderer:THREE.WebGPURenderer,entities:Entity[],private changed:(entities:Entity[],message:string)=>void){
   this.renderer=renderer;this.entities=entities.slice();this.serial=entities.length;
   this.backend=(renderer as unknown as {backend:{isWebGPUBackend?:boolean}}).backend.isWebGPUBackend?"WebGPU":"WebGL 2";
-  this.scene.background=new THREE.Color("#34454e");this.scene.fog=new THREE.Fog("#34454e",1200,3000);
+  this.scene.background=new THREE.Color("#93a9b5");this.scene.fog=new THREE.Fog("#93a9b5",2100,4800);
   this.camera.position.set(150,160,180);
   this.controls=new OrbitControls(this.camera,canvas);this.controls.target.set(0,0,0);this.controls.enableDamping=true;this.controls.dampingFactor=.15;
-  this.controls.minDistance=18;this.controls.maxDistance=1700;this.controls.maxPolarAngle=Math.PI*.48;
+  this.controls.minDistance=18;this.controls.maxDistance=3600;this.controls.maxPolarAngle=Math.PI*.48;
   this.controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
   this.scene.add(this.terrain.group,this.terrain.grid);
-  this.scene.add(new THREE.HemisphereLight("#f4e3bf","#605f50",2.0));
-  const sun=new THREE.DirectionalLight("#fff1d2",2.1);sun.position.set(-80,120,65);this.scene.add(sun);
+  this.scene.add(new THREE.HemisphereLight("#e3edff","#727056",1.3));
+  const sun=new THREE.DirectionalLight("#fff1d2",2.3);sun.position.set(-180,130,100);this.scene.add(sun);
   this.marker.rotation.x=-Math.PI/2;this.marker.position.y=.08;this.marker.visible=false;
   this.scene.add(this.objects,this.marker);for(const e of entities)this.addMesh(e);
   this.controls.update();
@@ -78,6 +78,7 @@ export class IndustrialSandbox {
  }
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.meshes.has(id));return id;}
  undo(){const last=this.entities.at(-1);if(last){this.remove(last.id);this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
+ overview(){this.camera.position.set(1450,1900,1600);this.controls.target.set(0,0,0);this.controls.update();}
  resetCamera(){this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
- dispose(){this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.dispose();this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);disposeObject(this.scene);this.renderer.dispose();}
+ dispose(){this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.dispose();this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);disposeObject(this.scene);this.terrain.texture.dispose();this.renderer.dispose();}
 }

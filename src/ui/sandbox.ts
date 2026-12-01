@@ -13,6 +13,7 @@ export function mountSandbox(onExit:()=>void){
  el("sandboxExit").onclick=exit;
  el("sandboxUndo").onclick=()=>scene?.undo();
  el("sandboxResetCamera").onclick=()=>scene?.resetCamera();
+ el("sandboxOverview").onclick=()=>scene?.overview();
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!screen.hidden){e.preventDefault();e.stopImmediatePropagation();exit();}},true);
  return async function enter(){
   const id=++generation;screen.hidden=false;status.textContent="Preparando motor gráfico…";el("sandboxExit").focus();

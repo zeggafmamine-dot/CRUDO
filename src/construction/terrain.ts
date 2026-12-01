@@ -1,17 +1,60 @@
-// Deterministic local terrain, metres. No external elevation data.
-export const HALF=512, GRID=4, TILE=128;
-function hill(x:number,z:number,cx:number,cz:number,r:number,h:number){return h*Math.exp(-((x-cx)**2+(z-cz)**2)/(r*r));}
-export function vertexHeight(x:number,z:number):number{
- const r=Math.hypot(x,z),blend=Math.min(1,Math.max(0,(r-75)/115));
- const smooth=blend*blend*(3-2*blend);
- return smooth*(hill(x,z,-285,-205,145,112)+hill(x,z,245,-285,140,84)+hill(x,z,320,245,150,76)+hill(x,z,-370,305,130,54)+hill(x,z,-90,350,105,38)+5*Math.sin(x/49)*Math.cos(z/65)+3*Math.sin((x+z)/24));
+// Original, deterministic synthetic landscape in metres. No external elevation data.
+export const HALF=1024, GRID=4, TILE=256;
+const SEED=0x43525544;
+const N=HALF*2/GRID+1;
+const cache=new Float32Array(N*N);cache.fill(NaN);
+const clamp=(v:number)=>Math.max(0,Math.min(1,v));
+export function smooth(a:number,b:number,x:number){const t=clamp((x-a)/(b-a));return t*t*(3-2*t);}
+function hash(x:number,z:number,seed:number){
+ let h=Math.imul(x,0x1f123bb5)^Math.imul(z,0x5f356495)^seed;
+ h=Math.imul(h^(h>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b);
+ return ((h^(h>>>16))>>>0)/4294967295;
 }
-// Exactly matches the triangles in the render mesh, including the diagonal.
+export function noise(x:number,z:number,seed=SEED):number{
+ const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j;
+ const a=u*u*u*(u*(u*6-15)+10),b=v*v*v*(v*(v*6-15)+10);
+ const p=hash(i,j,seed),q=hash(i+1,j,seed),r=hash(i,j+1,seed),s=hash(i+1,j+1,seed);
+ return ((p+(q-p)*a)*(1-b)+(r+(s-r)*a)*b)*2-1;
+}
+export function fbm(x:number,z:number,scale:number,octaves=4,seed=SEED):number{
+ let amplitude=1,sum=0,weight=0;
+ for(let i=0;i<octaves;i++){sum+=amplitude*noise(x/scale,z/scale,seed+i*7919);weight+=amplitude;amplitude*=.48;scale*=.49;}
+ return sum/weight;
+}
+// Meandering open valley cuts between asymmetric mountain ranges.
+export function valleyAxis(z:number){return 105*Math.sin(z/370)+46*Math.sin(z/145);}
+function rawHeight(x:number,z:number){
+ const warpX=x+150*fbm(x,z,560,3,SEED+7),warpZ=z+120*fbm(x,z,470,3,SEED+19);
+ const east=x-valleyAxis(z);
+ const left=smooth(80,620,-east),right=smooth(110,720,east);
+ const ridge=1-Math.abs(fbm(warpX,warpZ,240,4,SEED+31));
+ const ridges=Math.pow(Math.max(0,ridge),2.1);
+ const broad=fbm(warpX,warpZ,680,4,SEED+41);
+ const region=.55+.45*smooth(-.65,.65,broad);
+ const mountains=(left*(135+110*region)+right*(95+90*region))*(.32+.68*ridges);
+ const foothills=(left+right)*(22*fbm(warpX,warpZ,145,4,SEED+67));
+ const ravines=(left+right)*24*Math.pow(1-Math.abs(noise(warpX/95,warpZ/220,SEED+81)),5);
+ const basin=3*fbm(x,z,280,3,SEED+101)+1.4*fbm(x,z,60,3,SEED+113);
+ const valleyDetail=basin*(.5+.5*smooth(0,90,Math.abs(east)));
+ return mountains+foothills-ravines+valleyDetail;
+}
+export function vertexHeight(x:number,z:number):number{
+ if(x>=-HALF&&x<=HALF&&z>=-HALF&&z<=HALF&&x%GRID===0&&z%GRID===0){
+  const i=(z+HALF)/GRID*N+(x+HALF)/GRID;
+  if(Number.isNaN(cache[i]))cache[i]=rawHeight(x,z);
+  return cache[i];
+ }
+ return rawHeight(x,z);
+}
 export function heightAt(x:number,z:number):number{
  const cx=Math.max(-HALF,Math.min(HALF,x)),cz=Math.max(-HALF,Math.min(HALF,z));
  const i=Math.min(HALF-GRID,Math.floor(cx/GRID)*GRID),j=Math.min(HALF-GRID,Math.floor(cz/GRID)*GRID);
  const u=(cx-i)/GRID,v=(cz-j)/GRID,a=vertexHeight(i,j),b=vertexHeight(i+GRID,j),c=vertexHeight(i,j+GRID),d=vertexHeight(i+GRID,j+GRID);
  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
+}
+export function surface(x:number,z:number){
+ const dx=(vertexHeight(x+GRID,z)-vertexHeight(x-GRID,z))/(2*GRID),dz=(vertexHeight(x,z+GRID)-vertexHeight(x,z-GRID))/(2*GRID);
+ return {dx,dz,slope:Math.hypot(dx,dz),moisture:fbm(x,z,170,3,SEED+151),detail:fbm(x,z,34,3,SEED+181)};
 }
 export function footprint(x:number,z:number,r:number){
  const heights:number[]=[];
