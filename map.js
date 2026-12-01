@@ -305,15 +305,18 @@ try{
  });
 
  const HST=window.CrudoHistory;
- let gameDate=HST.MIN,period=null,timer=null,timeline=null,loadingHistory=false,renderRequest=0,pendingPeriod=null;
+ let gameDate=HST.MIN,period=null,timeline=null,loadingHistory=false,renderRequest=0,pendingPeriod=null;
+ let rate=0,clockFrame=0,lastClock=null,dayCredit=0,historyError=false;
  let compiled=new WeakMap();
- function stop(){clearInterval(timer);timer=null;$("play").textContent="Avanzar";}
+ function stop(){
+  rate=0;dayCredit=0;lastClock=null;
+  if(clockFrame)cancelAnimationFrame(clockFrame);clockFrame=0;controls();
+ }
  function controls(){
-  $("year").textContent=gameDate.split("-").reverse().join("/");
-  $("yearSlider").value=gameDate.slice(0,4);$("dateInput").value=gameDate;
-  $("prevYear").disabled=gameDate<=HST.MIN;
-  $("nextYear").disabled=gameDate>=HST.MAX;
-  $("play").disabled=!period||(gameDate>=HST.MAX&&timer===null);
+  const date=$("year");date.textContent=gameDate.split("-").reverse().join("/");date.dateTime=gameDate;
+  const disabled=!period||historyError||gameDate>=HST.MAX;
+  $("play").disabled=disabled;$("fast").disabled=disabled;
+  for(const [id,value] of [["pause",0],["play",30],["fast",90]])$(id).setAttribute("aria-pressed",String(rate===value));
  }
  function notify(changed){window.dispatchEvent(new CustomEvent("crudo:year",{detail:{year:+gameDate.slice(0,4),date:gameDate,borderDate:period,bordersChanged:changed}}));}
  function applyDate(value){
@@ -343,29 +346,41 @@ try{
    if(!rec.length)throw Error("Mapa sin territorios");
    countries=rec;countryLabels=sortedLabels(countries,8);
    historical=true;national=null;chosenState=false;
-   period=p;pendingPeriod=null;$("retryHistory").hidden=true;controls();indexTerritories();
+   period=p;pendingPeriod=null;historyError=false;$("retryHistory").hidden=true;controls();indexTerritories();
    if(cacheBase){cacheBase.width=0;cacheBase.height=0;cacheBase=null;}
    if(cacheDetail){cacheDetail.width=0;cacheDetail.height=0;cacheDetail=null;}
    queueCache();schedule();$("borderYear").textContent=describe();notify(true);
    const upcoming=timeline.next(p);if(upcoming)timeline.at(upcoming).catch(()=>{});
   }catch(err){
    if(id!==renderRequest)return;
-   pendingPeriod=null;stop();controls();
+   pendingPeriod=null;historyError=true;stop();
    $("borderYear").textContent="Error de mapa "+p+" · "+(period?"se muestra "+period:"sin fronteras históricas");
    $("retryHistory").hidden=false;console.warn("CRUDO borders",err);
   }
  }
- function tick(){
-  if(gameDate>=HST.MAX){stop();controls();return;}
-  // Once a historical source is ready, do not skip a transition while its map loads.
-  if(!timeline||pendingPeriod!==null||period===null)return;
-  const proposed=HST.shift(gameDate,Number($("speed").value)),change=timeline?.next(gameDate);
-  applyDate(change&&change<=proposed?change:proposed);
+ // Monotonic elapsed time, in thousandths of a simulated day.
+ function tick(now){
+  clockFrame=0;
+  if(!rate)return;
+  if(gameDate>=HST.MAX){stop();return;}
+  if(lastClock===null)lastClock=now;
+  const elapsed=Math.max(0,Math.min(250,now-lastClock));lastClock=now;
+  if(!timeline||pendingPeriod!==null||!period||historyError||document.hidden){dayCredit=0;}
+  else{
+   dayCredit+=elapsed*rate;
+   while(dayCredit+1e-7>=1000&&rate&&gameDate<HST.MAX){
+    dayCredit=Math.max(0,dayCredit-1000);
+    applyDate(HST.shift(gameDate,1));
+    if(pendingPeriod!==null||historyError){dayCredit=0;break;}
+   }
+  }
+  if(gameDate>=HST.MAX){stop();return;}
+  if(rate)clockFrame=requestAnimationFrame(tick);
  }
- function play(){
-  if(timer!==null){stop();controls();return;}
-  if(!period||gameDate>=HST.MAX)return;
-  $("play").textContent="Pausa";timer=setInterval(tick,250);
+ function play(value){
+  if(!period||historyError||gameDate>=HST.MAX||rate===value)return;
+  rate=value;lastClock=performance.now();dayCredit=0;controls();
+  if(!clockFrame)clockFrame=requestAnimationFrame(tick);
  }
  async function loadHistory(){
   if(loadingHistory)return;
@@ -380,14 +395,10 @@ try{
   }finally{loadingHistory=false;}
  }
  function initCalendar(){
-  $("yearSlider").disabled=false;$("dateInput").disabled=false;
-  $("play").onclick=play;
-  $("prevYear").onclick=()=>{stop();applyDate(HST.shift(gameDate,-30));};
-  $("nextYear").onclick=()=>{stop();applyDate(HST.shift(gameDate,30));};
-  $("yearSlider").oninput=()=>{stop();applyDate($("yearSlider").value+"-01-01");};
-  $("dateInput").onchange=()=>{stop();if($("dateInput").value)applyDate($("dateInput").value);};
+  $("pause").onclick=stop;$("play").onclick=()=>play(30);$("fast").onclick=()=>play(90);
+  document.addEventListener("visibilitychange",()=>{lastClock=performance.now();dayCredit=0;});
   $("retryHistory").onclick=()=>{if(timeline){$("retryHistory").hidden=true;syncBorders();}else loadHistory();};
-  window.CrudoCalendar={setYear:y=>applyDate(+y),setDate:applyDate,getYear:()=>+gameDate.slice(0,4),getDate:()=>gameDate,getBorderDate:()=>period,pause:stop};
+  window.CrudoCalendar={setYear:y=>{stop();return applyDate(+y);},setDate:d=>{stop();return applyDate(d);},getYear:()=>+gameDate.slice(0,4),getDate:()=>gameDate,getBorderDate:()=>period,pause:stop,play:()=>play(30),fast:()=>play(90)};
   controls();loadHistory();
  }
  function sortedLabels(list,min){return list.filter(a=>a.n!=="Antarctica"&&a.area>=min&&a.center&&Number.isFinite(a.center[0])).sort((a,b)=>b.area-a.area);}

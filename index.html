@@ -22,15 +22,7 @@ button:hover:not(:disabled){background:#423827;border-color:var(--gold);color:#f
 button:active:not(:disabled){background:#30271b}
 button:disabled{opacity:.42;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #e8bd6b;outline-offset:2px}
-#play{background:linear-gradient(#dfb96c,#b68b3d);border-color:#e4c078;color:#211a0e;min-width:94px}
-#play:hover:not(:disabled){background:#f1d08b;color:#211a0e}
 #plus,#minus{font-size:18px;padding:4px 13px}
-.calendar{display:flex;align-items:center;gap:10px;padding:9px 22px;background:#1a1d1f;border-bottom:1px solid #4d4435;flex-wrap:wrap}
-.calendar strong{font:700 23px ui-monospace,"Consolas",monospace;color:#f0c77b;white-space:nowrap;letter-spacing:-.7px}
-.calendar input[type=range]{flex:1;min-width:90px;max-width:440px;accent-color:#d6a64c;cursor:pointer}
-.calendar small{color:var(--muted);font-size:11px}
-.calendar select{padding:6px 9px}
-.calendar input[type=date]{width:145px;flex:none;padding:6px 8px}
 .oilbar{display:flex;align-items:center;gap:12px;padding:8px 22px;background:#222323;border-bottom:2px solid #826537;flex-wrap:wrap;font-size:11px}
 .oilbar strong{color:var(--gold);font-size:11px;letter-spacing:1.15px;text-transform:uppercase}
 .oilbar i{display:inline-block;width:25px;height:13px;border:1px solid #6b5b40;border-radius:2px;background:#cbb587;vertical-align:middle;position:relative;margin-right:5px}
@@ -63,19 +55,34 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fle
 #zoom,#fps{font:600 11px ui-monospace,monospace;color:#e0c18c}
 #error{position:absolute;inset:0;display:grid;place-content:center;background:#1b1d1f;color:#f1d294;padding:20px;text-align:center}
 @media(max-width:700px){header,.calendar,.oilbar{gap:7px;padding:8px 10px}h1{font-size:23px;letter-spacing:5px}.brand-mark{width:30px;height:30px}.brand-mark svg{width:23px;height:23px}header small{font-size:8px}.calendar strong{font-size:18px}button{padding:6px 8px}.calendar input[type=date]{width:130px}.legend{gap:5px}.panel{padding:8px;bottom:8px;left:8px}.oilbox{bottom:8px;right:8px}.oilbar{font-size:10px}footer{font-size:9px}}
+
+.time-controls{position:absolute;bottom:14px;right:14px;z-index:3;display:flex;align-items:center;gap:9px;padding:5px 7px 5px 11px;background:#1b1d1ff2;border:1px solid #8e703d;border-top:2px solid #c7a053;border-radius:4px;box-shadow:0 2px 6px #0005}
+.time-controls time{font:650 15px ui-monospace,Consolas,monospace;color:#f0c77b;white-space:nowrap;font-variant-numeric:tabular-nums}
+.time-buttons{display:flex;gap:3px}
+.time-buttons button{width:29px;height:27px;padding:0;display:grid;place-items:center;min-width:0;border-radius:3px;color:#dfc184}
+.time-buttons button svg{width:15px;height:15px;fill:currentColor}
+.time-buttons button[aria-pressed=true]{background:linear-gradient(#e4bd70,#b68b3d);color:#211a0e;border-color:#e4c078}
+.oilbox{bottom:62px;max-height:calc(100% - 76px)}
+#borderYear{color:#b9b3a5}
+#retryHistory{font-size:10px;padding:3px 6px}
+@media(max-width:700px){.time-controls{bottom:8px;right:8px;gap:6px;padding:4px 5px 4px 8px}.time-controls time{font-size:13px}.time-buttons button{width:27px;height:25px}.oilbox{bottom:53px;max-height:calc(100% - 65px)}.panel{max-width:calc(100% - 16px);bottom:53px}}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<script defer src="./history.js?v=0.2.0"></script>
-<script defer src="./oil.js?v=0.2.0"></script>
-<script defer src="./oil-coverage.js?v=0.2.0"></script>
-<script defer src="./map.js?v=0.2.0-2d"></script>
+<script defer src="./history.js?v=0.2.1"></script>
+<script defer src="./oil.js?v=0.2.1"></script>
+<script defer src="./oil-coverage.js?v=0.2.1"></script>
+<script defer src="./map.js?v=0.2.1-2d"></script>
 </head>
 <body>
-<header><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1>CRUDO</h1><small>INDUSTRIA PETROLÍFERA · 1866 · v0.2.0</small></div></div><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
-<section class="calendar" aria-label="Calendario histórico"><button id="play" disabled>Avanzar</button><button id="prevYear" disabled>−30 días</button><strong id="year">01/01/1866</strong><button id="nextYear" disabled>+30 días</button><input id="yearSlider" type="range" min="1866" max="2024" value="1866" step="1" disabled aria-label="Año de juego"><input id="dateInput" type="date" min="1866-01-01" max="2024-12-31" value="1866-01-01" disabled aria-label="Fecha exacta" ><select id="speed" aria-label="Velocidad del tiempo"><option value="1">4 días/s</option><option value="7">28 días/s</option><option value="30">120 días/s</option><option value="365">4 años/s (prueba)</option></select><small id="borderYear">Cargando fronteras…</small><button id="retryHistory" hidden>Reintentar</button></section>
+<header><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 28h22M8 28 16 3l8 25M13 11h6M10 19h12M13 11l9 8M19 11l-9 8M10 19l14 9M22 19 8 28M16 3v25"/></svg></div><div><h1>CRUDO</h1><small>INDUSTRIA PETROLÍFERA · 1866 · v0.2.1</small></div></div><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
+
 <section class="oilbar"><strong>Exploración petrolífera</strong><span><i aria-hidden="true"></i> Frontera negra gruesa: petróleo descubierto o producción documentada</span><span id="oilCount">0 territorios</span><span id="oilUnassigned"></span><span id="oilStatus">Cargando…</span><button id="oilRetry" hidden>Reintentar</button></section>
 <main><canvas id="map" aria-label="Mapa político mundial interactivo" tabindex="0"></canvas>
-<div class="panel"><strong id="selection">Selecciona un territorio</strong><div class="legend"><span><i class="swatch" style="background:#34454e"></i>Agua</span><span><i class="swatch" style="background:#b8b58c"></i>Llanuras</span><span><i class="swatch" style="background:#d9b36b"></i>Desiertos</span><span><i class="swatch" style="background:#978574"></i>Montañas</span><span><i class="swatch" style="background:#d7dcda"></i>Hielo</span></div></div><aside id="oilDetails" class="oilbox" hidden><button id="oilClose" aria-label="Cerrar">×</button><h3 id="oilName"></h3><div id="oilSummary"></div><div id="oilEvidence" hidden></div><div id="oilList" role="list" aria-label="Zonas petrolíferas conocidas"></div><small>Asignación por fronteras históricas y coordenadas aproximadas. Los campos fuera de polígonos pueden asignarse por país documentado. Sin fecha histórica no se muestran.</small></aside><div id="error" hidden></div></main>
-<footer><span id="status" role="status">Cargando mapa…</span><span id="zoom">Zoom 1×</span><span id="fps">FPS: —</span><span>Arrastra · rueda para zoom · clic para seleccionar</span><span>Datos: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> / US Census / <a href="https://github.com/ucmerced-giscenter/cliopatria" target="_blank" rel="noopener">Cliopatria / UC Merced (CC BY 4.0)</a> / <a href="https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/" target="_blank" rel="noopener">GEM GOGET (CC BY 4.0)</a> / <a href="https://jamescust.com/data/" target="_blank" rel="noopener">Giant Oil and Gas Fields</a> / <a href="https://ourworldindata.org/grapher/oil-production-by-country" target="_blank" rel="noopener">OWID · producción</a></span></footer>
+<div class="panel"><strong id="selection">Selecciona un territorio</strong><div class="legend"><span><i class="swatch" style="background:#34454e"></i>Agua</span><span><i class="swatch" style="background:#b8b58c"></i>Llanuras</span><span><i class="swatch" style="background:#d9b36b"></i>Desiertos</span><span><i class="swatch" style="background:#978574"></i>Montañas</span><span><i class="swatch" style="background:#d7dcda"></i>Hielo</span></div></div><aside id="oilDetails" class="oilbox" hidden><button id="oilClose" aria-label="Cerrar">×</button><h3 id="oilName"></h3><div id="oilSummary"></div><div id="oilEvidence" hidden></div><div id="oilList" role="list" aria-label="Zonas petrolíferas conocidas"></div><small>Asignación por fronteras históricas y coordenadas aproximadas. Los campos fuera de polígonos pueden asignarse por país documentado. Sin fecha histórica no se muestran.</small></aside><section class="time-controls" aria-label="Control del tiempo"><time id="year" datetime="1866-01-01">01/01/1866</time><div class="time-buttons" role="group" aria-label="Velocidad del tiempo">
+<button id="pause" title="Pausar" aria-label="Pausar" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zm5 0h3v10H9z"/></svg></button>
+<button id="play" title="Normal: 30 días por segundo" aria-label="Velocidad normal: un mes por segundo" aria-pressed="false" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2l9 6-9 6z"/></svg></button>
+<button id="fast" title="Rápido: 90 días por segundo" aria-label="Velocidad rápida: tres meses por segundo" aria-pressed="false" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l7 5-7 5zm7 0l7 5-7 5z"/></svg></button>
+</div></section><div id="error" hidden></div></main>
+<footer><span id="status" role="status">Cargando mapa…</span><span id="borderYear">Cargando fronteras…</span><button id="retryHistory" hidden>Reintentar mapa</button><span id="zoom">Zoom 1×</span><span id="fps">FPS: —</span><span>Arrastra · rueda para zoom · clic para seleccionar</span><span>Datos: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> / US Census / <a href="https://github.com/ucmerced-giscenter/cliopatria" target="_blank" rel="noopener">Cliopatria / UC Merced (CC BY 4.0)</a> / <a href="https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/" target="_blank" rel="noopener">GEM GOGET (CC BY 4.0)</a> / <a href="https://jamescust.com/data/" target="_blank" rel="noopener">Giant Oil and Gas Fields</a> / <a href="https://ourworldindata.org/grapher/oil-production-by-country" target="_blank" rel="noopener">OWID · producción</a></span></footer>
 </body></html>

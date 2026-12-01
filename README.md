@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.2.0
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.2.1
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -59,3 +59,8 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - Rediseño visual: interfaz carbón y acero, botones de latón, tipografía de fecha monoespaciada, logotipo con torre petrolífera en SVG integrado, paneles con bordes dorados.
 - Mapa de paleta mineral (mar acero oscuro, tierras arena y latón, desiertos oro apagado, montañas piedra, llanuras oliva). Leyenda sincronizada. Fronteras petrolíferas negras de 3 px y selección dorada.
 - CSS simplificado y adaptable a pantallas pequeñas. Sin fuentes remotas, imágenes ni nuevas dependencias. Se conservan calendario, datos históricos y funciones del mapa. Verificada sintaxis y correspondencia de IDs; comprobación visual en navegador pendiente.
+
+## v0.2.1 — Reloj compacto
+- Se retira la barra superior del calendario. Fecha y tres botones (pausa, normal, rápido) en la esquina inferior derecha; ficha petrolífera encima, estado de fronteras y reintento en el pie.
+- Normal: 30 días/s (mes de juego de 30 días); rápido: 90 días/s. Acumulador de tiempo monotónico con requestAnimationFrame; cada día individual actualiza el calendario y emite crudo:year. No se saltan días en modo rápido. Se conserva la duración real de los meses del calendario gregoriano. No se acumula tiempo con la pestaña oculta ni durante una descarga de fronteras. Pausado al iniciar y al llegar al límite; se detiene ante un error de mapas.
+- Pruebas sintéticas: 30 y 90 avances diarios por segundo, pausa, espera de descarga, sintaxis y correspondencia de IDs. Pendiente comprobación visual en navegador.
