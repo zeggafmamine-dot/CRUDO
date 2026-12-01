@@ -1,5 +1,5 @@
 // Original, deterministic synthetic landscape in metres. No external elevation data.
-export const HALF=1024, GRID=4, TILE=256;
+export const HALF=3072, GRID=4, TILE=512;
 const SEED=0x43525544;
 const N=HALF*2/GRID+1;
 const cache=new Float32Array(N*N);cache.fill(NaN);

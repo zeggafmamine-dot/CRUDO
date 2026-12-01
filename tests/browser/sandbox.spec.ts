@@ -4,6 +4,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.route("https://raw.githubusercontent.com/GlobalEnergyMonitor/**",r=>r.fulfill({status:503,body:"offline"}));
  await page.goto("/?gpu=webgl");
  await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
+ await expect(page.locator(".sandbox-header")).toContainText("6.144 × 6.144 m");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","true");
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
