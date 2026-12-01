@@ -1,13 +1,15 @@
 (async function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const error=e=>{$("error").hidden=false;$("error").textContent="No se pudo cargar el mapa: "+e.message+". Recarga la página.";};
+const fail=e=>{$("error").hidden=false;$("error").textContent="No se pudo cargar el mapa: "+e.message+". Recarga la página.";};
 try{
  if(!window.d3||!window.topojson)throw Error("bibliotecas no disponibles");
- const W=1600,H=800,MAX=8;
- const svg=d3.select("#map"),world=d3.select("#world");
+ const W=1600,H=800,MAX=8,SEA="#91b9cd";
+ const canvas=$("map"),ctx=canvas.getContext("2d",{alpha:false});
+ if(!ctx||!window.Path2D)throw Error("Canvas 2D no disponible");
+ const target=d3.select(canvas),hit=document.createElement("canvas").getContext("2d");
  const projection=d3.geoEquirectangular().scale(W/(2*Math.PI)).translate([W/2,H/2]).precision(.3);
- const path=d3.geoPath(projection).digits(1);
+ const path=d3.geoPath(projection).digits(2);
  const urls={
   world:"https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json",
   states:"https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json",
@@ -17,83 +19,172 @@ try{
  async function get(url){const res=await fetch(url);if(!res.ok)throw Error("HTTP "+res.status);return res.json();}
  function fix(f){
   const g=f.geometry;if(!g)return f;
-  const orient=rings=>d3.geoArea({type:"Polygon",coordinates:rings})>2*Math.PI?rings.map(r=>r.slice().reverse()):rings;
+  const orient=r=>d3.geoArea({type:"Polygon",coordinates:r})>2*Math.PI?r.map(a=>a.slice().reverse()):r;
   if(g.type==="Polygon")return {...f,geometry:{...g,coordinates:orient(g.coordinates)}};
   if(g.type==="MultiPolygon")return {...f,geometry:{...g,coordinates:g.coordinates.map(orient)}};
   return f;
  }
- const optional=Promise.allSettled([get(urls.states),get(urls.regions),get(urls.physical)]);
- const data=await get(urls.world);
- const countries=topojson.feature(data,data.objects.countries).features.map(fix);
- const land=topojson.feature(data,data.objects.land);
- const lang=new Intl.DisplayNames(["es"],{type:"region",fallback:"none"});
- // World Atlas supplies names rather than alpha-2 codes. Preserve names from source.
- const labelName=f=>f.properties?.name||"Territorio";
+ const name=f=>f.properties?.name||"Territorio";
  const palette=["#d9d9b6","#d9cdb5","#d4d9bd","#c9d6c3","#ded7bd","#e0cebc","#cbd8cf","#d9d1c5"];
- function fill(f){if(f.id==="010"||labelName(f)==="Antarctica")return "#e5e9e9";let h=0;for(const c of labelName(f))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
- d3.select("#land").append("path").attr("d",path(land));
- const base=world.append("g");
- const physical=world.append("g").attr("clip-path","url(#land)").attr("pointer-events","none");
- const borders=world.append("g");
- const states=world.append("g");
- const countryLines=world.append("g");
- const selection=world.append("path").attr("class","selected");
- const labels=world.append("g");
- const countryLabels=labels.append("g"),regionLabels=labels.append("g");
- let current=d3.zoomIdentity,chosen=null,regionText=null;
- function choose(f,parent){chosen=f;selection.attr("d",path(f));$("selection").textContent=labelName(f)+(parent?" · "+parent:"");}
- base.selectAll("path").data(countries).join("path").attr("class","country").attr("fill",fill).attr("d",path).on("click",(e,f)=>{if(!e.defaultPrevented)choose(f);});
- countryLines.append("path").attr("class","national").attr("d",path(topojson.mesh(data,data.objects.countries,(a,b)=>a!==b)));
- function labelData(features,minArea){
-  return features.filter(f=>labelName(f)!=="Antarctica").map(f=>({f,p:path.centroid(f),a:path.area(f)})).filter(d=>Number.isFinite(d.p[0])&&d.a>=minArea).sort((a,b)=>b.a-a.a);
+ function fill(f){if(f.id==="010"||name(f)==="Antarctica")return "#e5e9e9";let h=0;for(const c of name(f))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
+ function tint(f){const c=String(f.properties?.featurecla||f.properties?.FEATURECLA||"").toLowerCase();
+  if(/desert/.test(c))return "#dfc899";if(/mountain|range|plateau|highland|upland/.test(c))return "#b3a08d";if(/plain|lowland|basin|valley|depression|steppe/.test(c))return "#c2d1ae";if(/ice|glacier/.test(c))return "#e5e9e9";return null;}
+ function record(f,color,withLabel=false){
+  const d=path(f);if(!d)return null;
+  const b=path.bounds(f);
+  return {f,p:new Path2D(d),b,color,n:name(f),center:withLabel?path.centroid(f):null,area:withLabel?path.area(f):0};
  }
- function makeLabels(group,features,minArea,cls){
-  return group.selectAll("text").data(labelData(features,minArea)).join("text").attr("class","label "+cls).attr("x",d=>d.p[0]).attr("y",d=>d.p[1]).text(d=>labelName(d.f));
+ const records=(features,color,labels=false)=>features.map(f=>record(f,color(f),labels)).filter(Boolean);
+ let countries=[],regions=[],physical=[],states=[],land=null,national=null,stateLines=null,chosen=null,chosenState=false;
+ let countryLabels=[],stateLabels=[];
+ let width=1,height=1,dpr=1,base=1,t=d3.zoomIdentity,moving=false,ready=false,raf=0,dirty=true;
+ let cacheBase=null,cacheDetail=null,cacheScale=1,cacheDirty=true,cacheTimer=0;
+ let frames=0,lastFPS=0,lastHUD=0,lastPaint=0;
+ const full=[[0,0],[W,H]];
+ const intersects=(b,v)=>b[1][0]>=v[0][0]&&b[0][0]<=v[1][0]&&b[1][1]>=v[0][1]&&b[0][1]<=v[1][1];
+ function drawVectors(c,detail,view,scale){
+  c.lineJoin="round";c.lineCap="round";
+  for(const a of countries)if(intersects(a.b,view)){c.fillStyle=a.color;c.fill(a.p);}
+  if(land&&physical.length){
+   c.save();c.clip(land.p);c.globalAlpha=.8;
+   for(const a of physical)if(intersects(a.b,view)){c.fillStyle=a.color;c.fill(a.p);}
+   c.restore();
+  }
+  c.strokeStyle="#506264";c.lineWidth=.65/scale;
+  if(detail){
+   for(const a of regions)if(intersects(a.b,view))c.stroke(a.p);
+   if(stateLines&&intersects(stateLines.b,view))c.stroke(stateLines.p);
+  }
+  c.strokeStyle="#374a4b";c.lineWidth=.7/scale;
+  for(const a of countries)if(intersects(a.b,view))c.stroke(a.p);
+  if(national){c.strokeStyle="#344548";c.lineWidth=1.05/scale;c.stroke(national.p);}
  }
- const countryText=makeLabels(countryLabels,countries,8,"country-label");
- function updateLabels(){
-  const k=current.k;
-  countryText.attr("font-size",d=>(k<1.6?10:12)/k).attr("stroke-width",2/k).attr("display",d=>d.a*k*k>(k<1.6?620:400)?null:"none");
-  if(regionText)regionText.attr("font-size",11/k).attr("stroke-width",1.5/k).attr("display",d=>k>=3&&d.a*k*k>480?null:"none");
-  borders.attr("display",k>=1.6?null:"none");
-  states.attr("display",k>=1.6?null:"none");
-  $("zoom").textContent="Zoom "+k.toFixed(1)+"×";
-  $("plus").disabled=k>=MAX-.001;$("minus").disabled=k<=1.001;
+ function bitmap(detail){
+  const b=document.createElement("canvas");
+  b.width=Math.round(W*cacheScale);b.height=Math.round(H*cacheScale);
+  const c=b.getContext("2d",{alpha:false});
+  c.fillStyle=SEA;c.fillRect(0,0,b.width,b.height);
+  c.setTransform(cacheScale,0,0,cacheScale,0,0);
+  drawVectors(c,detail,full,cacheScale);
+  return b;
  }
- let frame=0;
- const zoom=d3.zoom().scaleExtent([1,MAX]).extent([[0,0],[W,H]]).translateExtent([[0,0],[W,H]])
+ function rebuild(){
+  if(!ready||moving||!cacheDirty)return;
+  // Two bounded snapshots, reused during movement; vector detail returns at rest.
+  cacheScale=Math.min(2,Math.max(1,width*dpr/W*1.5));
+  if(cacheBase){cacheBase.width=0;cacheBase.height=0;}
+  if(cacheDetail){cacheDetail.width=0;cacheDetail.height=0;}
+  cacheBase=bitmap(false);cacheDetail=bitmap(true);cacheDirty=false;
+ }
+ function queueCache(){
+  cacheDirty=true;clearTimeout(cacheTimer);
+  cacheTimer=setTimeout(()=>{if(!moving){rebuild();schedule();}},100);
+ }
+ function visible(){
+  const s=base*t.k;
+  return [[Math.max(0,-t.x/s),Math.max(0,-t.y/s)],[Math.min(W,(width-t.x)/s),Math.min(H,(height-t.y)/s)]];
+ }
+ function drawLabels(c,detail,s){
+  const occupied=[];let count=0;
+  const sets=detail&&t.k>=3?[stateLabels,countryLabels]:[countryLabels];
+  for(const set of sets){
+   const state=set===stateLabels;
+   c.font=(state?"500 ":"650 ")+(state?11:12)+"px system-ui,sans-serif";
+   c.textAlign="center";c.textBaseline="middle";
+   c.fillStyle=state?"#4a4b43":"#25373b";c.strokeStyle="#f5f2e3";c.lineWidth=2;
+   for(const a of set){
+    if(count>=90)break;
+    if(a.area*t.k*t.k<(state?480:t.k<1.6?620:400))continue;
+    const x=a.center[0]*s+t.x,y=a.center[1]*s+t.y;
+    if(x<12||x>width-12||y<8||y>height-8)continue;
+    const half=c.measureText(a.n).width/2+4,b=[x-half,y-8,x+half,y+8];
+    if(occupied.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;
+    occupied.push(b);c.strokeText(a.n,x,y);c.fillText(a.n,x,y);count++;
+   }
+  }
+ }
+ function paint(now){
+  raf=0;if(!ready)return;
+  const s=base*t.k,detail=t.k>=1.6;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=SEA;ctx.fillRect(0,0,width,height);
+  ctx.save();ctx.translate(t.x,t.y);ctx.scale(s,s);
+  const cached=detail?cacheDetail:cacheBase;
+  if(moving&&cached){
+   // Crop the snapshot to the visible area rather than rasterizing all polygons.
+   const v=visible(),x=v[0][0],y=v[0][1],w=v[1][0]-x,h=v[1][1]-y;
+   if(w>0&&h>0){const r=cached.width/W;ctx.drawImage(cached,x*r,y*r,w*r,h*r,x,y,w,h);}
+  }else drawVectors(ctx,detail,visible(),s);
+  if(chosen){ctx.strokeStyle="#ffcf64";ctx.lineWidth=2.5/s;ctx.stroke(chosen.p);}
+  ctx.restore();
+  drawLabels(ctx,detail,s);
+  if(moving){
+   if(lastPaint&&now-lastPaint>250){frames=0;lastFPS=now;}
+   frames++;if(!lastFPS)lastFPS=now;
+   if(now-lastFPS>=600){$("fps").textContent="FPS: "+Math.round(frames*1000/(now-lastFPS));frames=0;lastFPS=now;}
+  }
+  lastPaint=now;
+  if(!moving||now-lastHUD>=180){
+   $("zoom").textContent="Zoom "+t.k.toFixed(1)+"×";
+   $("plus").disabled=t.k>=MAX-.001;$("minus").disabled=t.k<=1.001;lastHUD=now;
+  }
+ }
+ function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
+ const zoom=d3.zoom().scaleExtent([1,MAX]).extent(()=>[[0,0],[width,height]]).translateExtent([[0,0],[width,height]])
   .filter(e=>!e.ctrlKey||e.type==="wheel")
-  .on("zoom",e=>{current=e.transform;world.attr("transform",current);if(!frame)frame=requestAnimationFrame(()=>{frame=0;updateLabels();});});
- svg.call(zoom).on("dblclick.zoom",null);
- function animate(fn,...args){svg.interrupt().transition().duration(230).call(fn,...args);}
+  .on("start",()=>{moving=true;frames=0;lastFPS=0;lastPaint=0;})
+  .on("zoom",e=>{t=e.transform;schedule();})
+  .on("end",()=>{moving=false;schedule();if(cacheDirty)queueCache();});
+ target.call(zoom).on("dblclick.zoom",null);
+ function resize(){
+  const box=canvas.parentElement.getBoundingClientRect();
+  const oldWidth=width,oldHeight=height,oldBase=base;
+  const center=[(oldWidth/2-t.x)/(oldBase*t.k),(oldHeight/2-t.y)/(oldBase*t.k)];
+  width=Math.max(1,Math.floor(Math.min(box.width,box.height*2)));height=width/2;base=width/W;
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.style.width=width+"px";canvas.style.height=height+"px";
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  zoom.translateExtent([[0,0],[width,height]]);
+  const k=t.k,x=Math.max(width*(1-k),Math.min(0,width/2-center[0]*base*k)),y=Math.max(height*(1-k),Math.min(0,height/2-center[1]*base*k));
+  target.call(zoom.transform,d3.zoomIdentity.translate(x,y).scale(k));
+  queueCache();schedule();
+ }
+ new ResizeObserver(resize).observe(canvas.parentElement);resize();
+ function animate(fn,...args){if(ready)target.interrupt().transition().duration(180).call(fn,...args);}
  $("plus").onclick=()=>animate(zoom.scaleBy,1.5);
  $("minus").onclick=()=>animate(zoom.scaleBy,1/1.5);
  $("reset").onclick=()=>animate(zoom.transform,d3.zoomIdentity);
- $("usa").onclick=()=>{const p=projection([-98,39]);animate(zoom.transform,d3.zoomIdentity.translate(W/2-5*p[0],H/2-5*p[1]).scale(5));};
- updateLabels();
+ $("usa").onclick=()=>{const p=projection([-98,39]),k=5;
+  const x=Math.max(width*(1-k),Math.min(0,width/2-p[0]*base*k)),y=Math.max(height*(1-k),Math.min(0,height/2-p[1]*base*k));
+  animate(zoom.transform,d3.zoomIdentity.translate(x,y).scale(k));
+ };
+ function at(list,x,y){for(let i=list.length-1;i>=0;i--){const a=list[i];if(x>=a.b[0][0]&&x<=a.b[1][0]&&y>=a.b[0][1]&&y<=a.b[1][1]&&hit.isPointInPath(a.p,x,y))return a;}return null;}
+ target.on("click.select",event=>{
+  if(!ready||event.defaultPrevented)return;
+  const p=d3.pointer(event,canvas),x=(p[0]-t.x)/(base*t.k),y=(p[1]-t.y)/(base*t.k);
+  const st=t.k>=1.6?at(states,x,y):null;chosen=st||at(countries,x,y);chosenState=!!st;
+  $("selection").textContent=chosen?chosen.n+(chosenState?" · EE. UU.":""):"Selecciona un país o estado";
+  schedule();
+ });
+ function sortedLabels(list,min){return list.filter(a=>a.n!=="Antarctica"&&a.area>=min&&a.center&&Number.isFinite(a.center[0])).sort((a,b)=>b.area-a.area);}
+ // Fetch optional layers concurrently; the national map is usable first.
+ const optional=Promise.allSettled([get(urls.states),get(urls.regions),get(urls.physical)]);
+ const data=await get(urls.world);
+ countries=records(topojson.feature(data,data.objects.countries).features.map(fix),fill,true);
+ countryLabels=sortedLabels(countries,8);
+ land=record(topojson.feature(data,data.objects.land),null);
+ national=record(topojson.mesh(data,data.objects.countries,(a,b)=>a!==b),null);
+ ready=true;rebuild();schedule();
  $("status").textContent="Países listos · cargando regiones y colores…";
  const [us,regional,geo]=await optional;
  let missing=[];
- if(geo.status==="fulfilled"){
-  function tint(f){const c=String(f.properties?.featurecla||f.properties?.FEATURECLA||"").toLowerCase();
-   if(/desert/.test(c))return "#dfc899";
-   if(/mountain|range|plateau|highland|upland/.test(c))return "#b3a08d";
-   if(/plain|lowland|basin|valley|depression|steppe/.test(c))return "#c2d1ae";
-   if(/ice|glacier/.test(c))return "#e5e9e9";
-   return null;
-  }
-  physical.selectAll("path").data(geo.value.features.map(fix).filter(f=>tint(f))).join("path").attr("fill",tint).attr("fill-opacity",.8).attr("d",path);
- }else missing.push("colores físicos");
- if(regional.status==="fulfilled"){
-  borders.selectAll("path").data(regional.value.features.filter(f=>!["USA","United States of America","United States"].includes(f.properties?.adm0_a3)&&!["United States of America","United States"].includes(f.properties?.admin))).join("path").attr("class","boundary").attr("d",path);
- }else missing.push("fronteras regionales");
+ if(geo.status==="fulfilled")physical=records(geo.value.features.map(fix).filter(f=>tint(f)),tint);else missing.push("colores físicos");
+ if(regional.status==="fulfilled")regions=records(regional.value.features.filter(f=>!["USA","United States of America","United States"].includes(f.properties?.adm0_a3)&&!["United States of America","United States"].includes(f.properties?.admin)),()=>null);else missing.push("fronteras regionales");
  if(us.status==="fulfilled"){
-  const t=us.value,features=topojson.feature(t,t.objects.states).features.map(fix);
-  states.selectAll("path").data(features).join("path").attr("d",path).attr("fill","transparent").attr("stroke","none").style("cursor","pointer").on("click",(e,f)=>{if(!e.defaultPrevented)choose(f,"EE. UU.");});
-  states.append("path").attr("class","boundary").attr("d",path(topojson.mesh(t,t.objects.states,(a,b)=>a!==b)));
-  regionText=makeLabels(regionLabels,features,2,"region-label");
+  const u=us.value;
+  states=records(topojson.feature(u,u.objects.states).features.map(fix),()=>null,true);stateLabels=sortedLabels(states,2);
+  stateLines=record(topojson.mesh(u,u.objects.states,(a,b)=>a!==b),null);
  }else missing.push("estados de EE. UU.");
- updateLabels();
- $("status").textContent=missing.length?"Mapa listo · no disponible: "+missing.join(", "):"Mapa listo · sin relieve 3D ni tokens";
-}catch(e){console.error(e);error(e);}
+ queueCache();schedule();
+ $("status").textContent=missing.length?"Mapa listo · no disponible: "+missing.join(", "):"Mapa listo · Canvas 2D";
+}catch(e){console.error(e);fail(e);}
 })();
