@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import {loadRealMap,realMap} from "../../construction/real-map.js";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,type Point,type Entity,type Tool} from "../../construction/sandbox.ts";
 import {model,disposeObject} from "./models.ts";
@@ -37,11 +38,14 @@ export class IndustrialSandbox {
   this.controls.update();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
+  canvas.title=realMap.height?realMap.attribution:"Terreno sintético de respaldo: datos reales no disponibles";
+  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=realMap.height?(realMap.photo?realMap.attribution:"Oil Creek · Relieve USGS 3DEP / Mapzen / AWS Terrain Tiles · Fotografía no disponible"):canvas.title;
+  credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
   this.loop();this.report("Selecciona una herramienta y haz clic en el terreno.");
  }
  static async create(canvas:HTMLCanvasElement,entities:Entity[],changed:(entities:Entity[],message:string)=>void){
   const renderer=new THREE.WebGPURenderer({canvas,antialias:true,alpha:false,forceWebGL:new URLSearchParams(location.search).get("gpu")==="webgl"});
-  try{await renderer.init();return new IndustrialSandbox(canvas,renderer,entities,changed);}
+  try{await Promise.all([renderer.init(),loadRealMap()]);return new IndustrialSandbox(canvas,renderer,entities,changed);}
   catch(e){renderer.dispose();throw e;}
  }
  private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
@@ -82,5 +86,5 @@ export class IndustrialSandbox {
  undo(){this.dirty=true;const last=this.entities.at(-1);if(last){this.remove(last.id);this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
  overview(){this.dirty=true;this.camera.position.set(4350,5700,4800);this.controls.target.set(0,0,0);this.controls.update();}
  resetCamera(){this.dirty=true;this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
- dispose(){this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.dispose();this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
+ dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.dispose();this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
 }
