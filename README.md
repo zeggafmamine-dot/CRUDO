@@ -10,7 +10,7 @@ Reinicio del proyecto. El motor 3D y sus archivos se eliminan de la rama princip
 - Dependencias y datos externos con versiones fijadas (D3, TopoJSON, World Atlas, US Atlas y Natural Earth v5.1.2). Si una fuente opcional falla, el mapa nacional permanece operativo.
  
 ## Probar
-https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.3
+https://zeggafmamine-dot.github.io/CRUDO/?v=2d-0.1.4
 
 ## Fuentes
 https://www.naturalearthdata.com/
@@ -34,3 +34,6 @@ Pruebas: sintaxis JavaScript revisada. Ejecución visual y rendimiento pendiente
 - Se siguen ocultando las divisiones administrativas modernas en la vista histórica.
 - API CrudoCalendar.setDate(fecha ISO), setYear(año), getDate(), getYear(), getBorderDate(), pause(); evento crudo:year con date, year, borderDate y bordersChanged.
 - Pruebas unitarias sintéticas: transición 02/10–03/10, búsqueda de período y año bisiesto. No se pudo comprobar respuesta GeoJSON/CORS ni ejecución del navegador en el entorno de desarrollo.
+
+## Corrección v0.1.4
+El calendario funciona independientemente de las descargas. Se intenta CShapes local, GeoJSON oficial de ETH y API OGC, en ese orden. Si fallan, se intenta un catálogo de mapas históricos aproximados de Historical Basemaps (GPL-3.0). La interfaz distingue mapas exactos según CShapes, aproximados por año y el mapa moderno provisional. No se inventan fronteras. Se admite importar manualmente el GeoJSON oficial desde https://icr.ethz.ch/data/cshapes/CShapes-2.0.geojson. El reloj espera las transiciones solo cuando una fuente histórica ya está activa. Pendiente verificar CORS y renderizado real. No se incluye el dataset en el repositorio.

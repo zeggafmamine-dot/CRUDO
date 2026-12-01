@@ -47,11 +47,12 @@ function init(onProgress=()=>{}){
  if(pending)return pending;
  pending=(async()=>{
   // Prefer locally prepared data if present, otherwise fetch the documented OGC API.
-  let local=null;
-  try{local=await request("./data/cshapes.geojson");}catch(e){}
-  if(local){onProgress(local.features.length);return build(local.features);}
+  // Try the same-origin prepared dataset and the original publisher first.
+  for(const url of ["./data/cshapes.geojson","https://icr.ethz.ch/data/cshapes/CShapes-2.0.geojson"]){
+   try{const local=await request(url);const timeline=build(local.features);onProgress(local.features.length);return timeline;}catch(e){console.warn("Fuente histórica no disponible",url,e);}
+  }
   const features=[],seen=new Set();
-  let url=API+"?limit=200&f=json",matched=null;
+  let url=API+"?limit=100&f=json",matched=null;
   while(url){
    if(seen.has(url)||seen.size>=30)throw Error("Paginación incompleta");
    seen.add(url);
@@ -68,5 +69,27 @@ function init(onProgress=()=>{}){
  })();
  pending.catch(()=>{pending=null;});return pending;
 }
-root.CrudoHistory={min,max,MIN,MAX,iso,shift,build,init};
+// Optional, explicitly approximate historical snapshot fallback.
+const SNAP="https://cdn.jsdelivr.net/gh/aourednik/historical-basemaps@master/";
+const snapshots=new Map();
+async function fallback(){
+ const r=await fetch(SNAP+"index.json");if(!r.ok)throw Error("Catálogo alternativo no disponible");
+ const index=await r.json();
+ const entries=index.years.filter(e=>Number.isInteger(e.year)&&e.year>=1880&&e.year<=2019&&/^world_\d+\.geojson$/.test(e.filename)).sort((a,b)=>a.year-b.year);
+ if(!entries.length||entries[0].year>1900)throw Error("Catálogo alternativo incompleto");
+ const choose=v=>{const y=Number(iso(v).slice(0,4));return entries.filter(e=>e.year<=y).pop();};
+ function period(v){return choose(v).year+"-01-01";}
+ function next(v){const y=Number(iso(v).slice(0,4));const n=entries.find(e=>e.year>y);return n?n.year+"-01-01":null;}
+ async function at(v){
+  const e=choose(v);
+  if(!snapshots.has(e.year)){
+   const p=request(SNAP+"geojson/"+e.filename).then(d=>d.features);
+   snapshots.set(e.year,p);p.catch(()=>snapshots.delete(e.year));
+   while(snapshots.size>3)snapshots.delete(snapshots.keys().next().value);
+  }
+  return snapshots.get(e.year);
+ }
+ return {period,next,at,approximate:true};
+}
+root.CrudoHistory={min,max,MIN,MAX,iso,shift,build,init,fallback};
 })(window);
