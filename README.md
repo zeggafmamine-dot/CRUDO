@@ -4,7 +4,7 @@ Historical oil-industry strategy game. This branch is experimental. The stable g
 ## Run
 Node 22.12+ recommended:
 ```bash
-npm install
+npm ci
 npm run dev
 npm run test
 npm run build
@@ -19,7 +19,7 @@ See [architecture](docs/ARCHITECTURE.md), [licenses](docs/THIRD_PARTY.md) and [B
 ## Validation and release
 CI builds only the development branch/PR and uploads an artifact; it does not deploy development to existing Pages. Deployment workflow requires manual dispatch on validated main and Pages configured to GitHub Actions. Do not merge before: green build, tests, real WebGPU and WebGL2 browser checks, historical source availability and parity, real lockfile committed, license audit and RLS tests. Production commercial distribution is blocked by unresolved data rights.
 
-Known limitations: source reconstructions by year, uncertain field dates, offshore assignment by documented country, external source failures, no real measured FPS benchmark yet. No dependency installation or browser execution possible in current authoring environment (npm DNS unavailable). CI results must be checked before release.
+Known limitations: source reconstructions by year, uncertain field dates, offshore assignment by documented country, external source failures, no real measured FPS benchmark yet. Local container lacks npm DNS, but remote [CI 46717893582](https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46717893582) installed dependencies, passed 5 unit tests, TypeScript/Vite build and a Chromium WebGL2 fixture test; npm audit --omit=dev reported 0 vulnerabilities. This does not validate real data access or hardware WebGPU. Lockfile is retained from that run. See docs/DEPENDENCY_LICENSES.md.
 
 ## Legacy notes
 See [stable README](https://github.com/zeggafmamine-dot/CRUDO/blob/main/README.md) for v0.2.4 and previous versions.
