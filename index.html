@@ -1,171 +1,18 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CRUDO | Earth Engine</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Widgets/widgets.css">
-<script>window.CESIUM_BASE_URL="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/";</script>
-<script src="https://cdn.jsdelivr.net/npm/cesium@1.127.0/Build/Cesium/Cesium.js"></script>
-<script src="./terrain.js?v=0.2.3"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRUDO — Mapa político</title>
 <style>
-*{box-sizing:border-box}html,body,#earth{width:100%;height:100%;margin:0;overflow:hidden}body{font:14px system-ui,sans-serif;background:#061019;color:#edf1f4}#earth{position:absolute;inset:0}.panel{position:absolute;background:rgba(12,21,29,.94);border:1px solid #35444d;border-radius:10px;padding:14px;box-shadow:0 6px 25px #0005}.brand{top:16px;left:16px;width:min(320px,calc(100% - 32px));}.brand h1{font-size:30px;letter-spacing:5px;margin:0;color:#e5b365}.sub{color:#9baab3;font-size:12px;letter-spacing:1px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.stats small{display:block;color:#a3b2bd;margin-bottom:4px}button,input{font:inherit}button{background:#23323c;color:#fff;border:1px solid #465761;border-radius:5px;padding:9px;cursor:pointer}button:hover{background:#40545e}button:disabled{opacity:.5;cursor:wait}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.zoom{position:absolute;right:16px;top:16px;display:grid;gap:6px}.zoom button{font-size:21px;width:42px;height:42px;padding:0}.help{bottom:38px;left:16px;max-width:min(420px,calc(100% - 32px));color:#b4c1c9;font-size:12px}.status{margin-top:9px;line-height:1.5;color:#e5b365;overflow-wrap:anywhere}details{margin-top:12px}summary{cursor:pointer;color:#a3b2bd}input{width:100%;padding:8px;margin:9px 0 6px;color:#fff;background:#101a22;border:1px solid #465761;border-radius:4px}#coords{font-variant-numeric:tabular-nums}button:focus-visible,summary:focus-visible{outline:2px solid #e5b365}#boot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#10222e;padding:20px;border-radius:8px;max-width:90%;z-index:2}#boot[hidden]{display:none}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#15242e;color:#eef3f6;font:14px system-ui,sans-serif;overflow:hidden}header{display:flex;align-items:center;gap:14px;padding:12px 18px;background:#172630;border-bottom:1px solid #40515a;flex-wrap:wrap}h1{font-size:23px;letter-spacing:5px;color:#e3bd78;margin:0}header small{color:#a5b4bc}.spacer{flex:1}button{font:inherit;background:#263a46;color:#fff;border:1px solid #53656e;border-radius:5px;padding:8px 12px;cursor:pointer}button:hover{background:#405765}button:disabled{opacity:.45}button:focus-visible{outline:2px solid #f1bd62}main{flex:1;min-height:0;position:relative;display:grid;place-items:center;background:#243b49;overflow:hidden}svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab}svg:active{cursor:grabbing}.country{stroke:#374a4b;stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer}.country:hover{stroke:#fff4d8;stroke-width:1.6}.boundary{fill:none;stroke:#506264;stroke-width:.65;vector-effect:non-scaling-stroke;pointer-events:none}.national{fill:none;stroke:#344548;stroke-width:1.1;vector-effect:non-scaling-stroke;pointer-events:none}.label{font-family:system-ui,sans-serif;font-weight:650;fill:#25373b;paint-order:stroke;stroke:#f5f2e3;stroke-opacity:.9;stroke-width:2px;stroke-linejoin:round;text-anchor:middle;dominant-baseline:middle;pointer-events:none}.region-label{fill:#4a4b43;font-weight:500;stroke-width:1.5px}.selected{fill:none;stroke:#ffcf64;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:none}.panel{position:absolute;left:14px;bottom:14px;max-width:calc(100% - 28px);background:#172630ed;border:1px solid #4d606a;border-radius:7px;padding:10px 12px;pointer-events:none}.panel strong{display:block;margin-bottom:5px}.legend{display:flex;gap:9px;flex-wrap:wrap;font-size:11px;color:#d4dfe2}.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 14px;background:#172630;font-size:11px;color:#b7c8d0}footer a{color:#c6dce5}#status{color:#e6c17e}#error{position:absolute;inset:0;display:grid;place-content:center;background:#172630;color:#fff;padding:20px;text-align:center}#error[hidden]{display:none}@media(max-width:600px){header{gap:7px;padding:9px}header small{display:none}.panel{font-size:12px}.legend{gap:5px}}
 </style>
+<script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script defer src="./map.js?v=0.1.0-2d"></script>
 </head>
 <body>
-<div id="earth" aria-label="Globo terrestre interactivo"></div>
-<div id="boot" role="status">Cargando motor geográfico...</div>
-<section class="panel brand">
-<h1>CRUDO</h1><div class="sub">EARTH ENGINE · v0.2.3</div>
-<div class="stats"><div><small>Altitud de cámara</small><strong id="height">—</strong></div><div><small>Escala visual</small><strong id="level">—</strong></div><div style="grid-column:span 2"><small>Ubicación seleccionada</small><strong id="coords">Ninguna</strong></div></div>
-<div class="buttons"><button data-view="planet">Planeta</button><button data-view="continent">Continente</button><button data-view="region">Región</button><button data-view="local">Local</button></div>
-<p class="sub">Relieve HD · navegación fluida</p>
-<div class="stats" style="margin:8px 0"><div><small>Rendimiento al mover</small><strong id="fps">—</strong></div><div><small>Caché local / red</small><strong id="cacheStats">0 / 0</strong></div></div><label class="sub" for="quality">Calidad gráfica</label><select id="quality" style="width:100%;margin:5px 0 8px;padding:8px;background:#23323c;color:white;border:1px solid #465761;border-radius:5px"><option value="auto">Automática · recomendada</option><option value="fast">Fluidez</option><option value="high">Alta definición</option></select><button id="testRelief" style="width:100%" disabled>Ver relieve de los Alpes</button><div id="status" class="status" aria-live="polite">Cargando relieve suave…</div>
-</section>
-<nav class="zoom" aria-label="Controles de zoom"><button id="plus" aria-label="Acercar">+</button><button id="minus" aria-label="Alejar">−</button><button id="north" aria-label="Orientar al norte">N</button></nav>
-<div class="panel help">Arrastra para girar · rueda para zoom · botón central para inclinar · clic para seleccionar un lugar. Los niveles de zoom no cambian de mapa.</div>
-<script>
-(async function init(){
- const $=id=>document.getElementById(id);
- const status=msg=>{$("status").textContent=msg;};
- try{
- if(!window.Cesium)throw new Error("No se pudo descargar CesiumJS.");
- const C=window.Cesium;
- const base=await C.TileMapServiceImageryProvider.fromUrl(C.buildModuleUrl("Assets/Textures/NaturalEarthII"),{credit:"Natural Earth II"});
- const viewer=new C.Viewer("earth",{baseLayer:new C.ImageryLayer(base),baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,infoBox:false,scene3DOnly:true,requestRenderMode:true,maximumRenderTimeChange:Infinity,terrainProvider:new C.EllipsoidTerrainProvider()});
- const scene=viewer.scene;
- scene.globe.maximumScreenSpaceError=2.0;
- scene.globe.tileCacheSize=350;
- scene.globe.loadingDescendantLimit=4;
- scene.globe.preloadAncestors=true;
- scene.globe.preloadSiblings=false;
- let moving=false,quality="auto",lastView=0,lastHUD=0,lastFrame=0,frameSum=0,frameCount=0;
- const settings={auto:{moveError:5,stillError:2,moveScale:.78,stillScale:1},fast:{moveError:7,stillError:3,moveScale:.65,stillScale:.85},high:{moveError:3.5,stillError:1.6,moveScale:1,stillScale:1}};
- function applyQuality(){
-  const q=settings[quality];
-  scene.globe.maximumScreenSpaceError=moving?q.moveError:q.stillError;
-  viewer.resolutionScale=moving?q.moveScale:q.stillScale;
-  scene.requestRender();
- }
- function updateFocus(){
-  const p=groundCenter(),h=cameraHeight();
-  const z=Math.max(0,Math.min(13,Math.round(Math.log2(22000000/Math.max(30,h)))+1));
-  window.CrudoTerrain.setView(p.longitude,p.latitude,z,moving);
- }
- viewer.camera.moveStart.addEventListener(()=>{
-  moving=true;lastFrame=0;frameSum=0;frameCount=0;
-  applyQuality();updateFocus();
- });
- viewer.camera.moveEnd.addEventListener(()=>{
-  moving=false;applyQuality();updateFocus();
- });
- $("quality").onchange=()=>{
-  quality=$("quality").value;
-  try{localStorage.setItem("crudo-quality",quality);}catch(e){}
-  applyQuality();
- };
- try{const saved=localStorage.getItem("crudo-quality");if(settings[saved])quality=saved;}catch(e){}
- $("quality").value=quality;
- scene.globe.depthTestAgainstTerrain=true;
- scene.screenSpaceCameraController.minimumZoomDistance=15;
- scene.screenSpaceCameraController.maximumZoomDistance=40000000;
- scene.screenSpaceCameraController.enableCollisionDetection=true;
- viewer.resolutionScale=1;
- scene.globe.enableLighting=false;
- scene.globe.shadows=C.ShadowMode.DISABLED;
- scene.fog.enabled=true;
- let selected=null,marker=null;
- const presets={planet:22000000,continent:3500000,region:160000,local:900};
- function groundCenter(){
-  const center=new C.Cartesian2(scene.canvas.clientWidth/2,scene.canvas.clientHeight/2);
-  const ray=viewer.camera.getPickRay(center);
-  const point=ray&&scene.globe.pick(ray,scene);
-  return point?C.Cartographic.fromCartesian(point):viewer.camera.positionCartographic;
- }
- function fly(height,useSelected=true){
-  const at=(useSelected&&selected)||groundCenter();
-  const terrain=scene.globe.getHeight(at)||0;
-  viewer.camera.flyTo({destination:C.Cartesian3.fromRadians(at.longitude,at.latitude,Math.max(0,terrain)+height),orientation:{heading:0,pitch:-Math.PI/2,roll:0},duration:1.5});
- }
- viewer.camera.setView({destination:C.Cartesian3.fromDegrees(5,25,22000000),orientation:{heading:0,pitch:-Math.PI/2,roll:0}});
- function cameraHeight(){
-  const position=viewer.camera.positionCartographic;
-  return Math.max(15,position.height-Math.max(0,scene.globe.getHeight(position)||0));
- }
- function hud(){
-  const h=cameraHeight();
-  $("height").textContent=h>=1000?(h/1000).toLocaleString("es-ES",{maximumFractionDigits:1})+" km":Math.round(h)+" m";
-  $("level").textContent=h>7000000?"Planetaria":h>1000000?"Continental":h>10000?"Regional":"Local";
- }
- function renderHUD(){
-  const now=performance.now();
-  if(moving){
-   if(lastFrame>0&&now-lastFrame<500){frameSum+=now-lastFrame;frameCount++;}
-   lastFrame=now;
-   if(now-lastView>180){lastView=now;updateFocus();}
-  }
-  if(now-lastHUD<250)return;
-  lastHUD=now;
-  hud();
-  if(frameCount>=5){
-   $("fps").textContent=Math.round(1000*frameCount/frameSum)+" FPS";
-   frameCount=0;frameSum=0;
-  }
-  const stat=window.CrudoTerrain.stats();
-  $("cacheStats").textContent=stat.disk+" / "+stat.network;
- }
- scene.postRender.addEventListener(renderHUD);hud();applyQuality();updateFocus();
- document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>fly(presets[b.dataset.view]));
- $("plus").onclick=()=>fly(Math.max(30,cameraHeight()/2),false);
- $("minus").onclick=()=>fly(Math.min(35000000,cameraHeight()*2),false);
- $("north").onclick=()=>fly(Math.max(30,cameraHeight()),false);
- const handler=new C.ScreenSpaceEventHandler(scene.canvas);
- handler.setInputAction(e=>{
-  const ray=viewer.camera.getPickRay(e.position);
-  const p=ray&&scene.globe.pick(ray,scene);
-  if(!p)return;
-  selected=C.Cartographic.fromCartesian(p);
-  const lon=C.Math.toDegrees(selected.longitude),lat=C.Math.toDegrees(selected.latitude);
-  $("coords").textContent=lat.toFixed(5)+"°, "+lon.toFixed(5)+"° · "+Math.round(selected.height)+" m";
-  if(marker)viewer.entities.remove(marker);
-  marker=viewer.entities.add({position:C.Cartesian3.fromRadians(selected.longitude,selected.latitude),point:{pixelSize:10,color:C.Color.ORANGE,outlineColor:C.Color.BLACK,outlineWidth:2,heightReference:C.HeightReference.CLAMP_TO_GROUND},label:{text:"Ubicación seleccionada",font:"12px sans-serif",pixelOffset:new C.Cartesian2(0,-18),heightReference:C.HeightReference.CLAMP_TO_GROUND,showBackground:true}});
-  scene.requestRender();
- },C.ScreenSpaceEventType.LEFT_CLICK);
- // The base globe remains usable while the elevation source starts.
- $("boot").hidden=true;
- $("testRelief").onclick=()=>{
-  const center=C.Cartesian3.fromDegrees(6.865,45.832,1800);
-  viewer.camera.flyToBoundingSphere(new C.BoundingSphere(center,10000),{
-   offset:new C.HeadingPitchRange(C.Math.toRadians(15),C.Math.toRadians(-30),55000),
-   duration:2
-  });
- };
- try{
-  let degraded=false,lastStatus=0;
-  const warn=()=>{
-   degraded=true;
-   status("Relieve parcial: algunos datos no disponibles.");
-  };
-  const terrain=await window.CrudoTerrain.create(C,warn);
-  viewer.terrainProvider=terrain;
-  viewer.imageryLayers.addImageryProvider(window.CrudoTerrain.imagery(C,warn));
-  $("testRelief").disabled=false;
-  status("Relieve HD · cargando zona visible…");
-  scene.globe.tileLoadProgressEvent.addEventListener(count=>{
-   if(degraded)return;
-   const now=performance.now();if(count>0&&now-lastStatus<250)return;lastStatus=now;
-   status(count>0?"Relieve HD · cargando "+count+" sectores…":"Relieve HD · zona visible cargada");
-  });
-  scene.requestRender();
-
- }catch(error){
-  status("Relieve no disponible. Mapa base activo.");
-  console.warn("CRUDO terrain unavailable",error);
- }
-
- $("boot").hidden=true;
- }catch(err){$("boot").textContent="Error de inicio: "+err.message;console.error(err);}
-})();
-</script>
-</body>
-</html>
+<header><h1>CRUDO</h1><small>MAPA POLÍTICO · v0.1.0-2D</small><span class="spacer"></span><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button><button id="reset">Mundo</button><button id="usa">EE. UU.</button></header>
+<main><svg id="map" viewBox="0 0 1600 800" aria-label="Mapa político mundial interactivo"><defs><clipPath id="frame"><rect width="1600" height="800"/></clipPath><clipPath id="land"></clipPath></defs><rect width="1600" height="800" fill="#91b9cd"/><g clip-path="url(#frame)"><g id="world"></g></g><rect width="1600" height="800" fill="none" stroke="#607e8b" pointer-events="none"/></svg>
+<div class="panel"><strong id="selection">Selecciona un país o estado</strong><div class="legend"><span><i class="swatch" style="background:#91b9cd"></i>Agua</span><span><i class="swatch" style="background:#c2d1ae"></i>Llanuras</span><span><i class="swatch" style="background:#dfc899"></i>Desiertos</span><span><i class="swatch" style="background:#b3a08d"></i>Montañas</span><span><i class="swatch" style="background:#e5e9e9"></i>Hielo</span></div></div><div id="error" hidden></div></main>
+<footer><span id="status" role="status">Cargando mapa…</span><span id="zoom">Zoom 1×</span><span>Arrastra · rueda para zoom · clic para seleccionar</span><span>Datos: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> / US Census</span></footer>
+</body></html>
