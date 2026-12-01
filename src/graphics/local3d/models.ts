@@ -1,5 +1,6 @@
 import * as THREE from "three/webgpu";
 import type {Entity,Point} from "../../construction/sandbox.ts";
+import {footprint,heightAt,routePoints} from "../../construction/terrain.ts";
 const steel="#495155",gold="#c79b42",dark="#25292b",silver="#b7b9b3";
 function mat(color:string,metalness=.35){return new THREE.MeshStandardMaterial({color,metalness,roughness:.72});}
 function box(root:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,color:string){
@@ -39,16 +40,25 @@ function tank(root:THREE.Group){
  cylinder(root,.3,.3,.6,0,7.8,0,gold);
 }
 function pipe(root:THREE.Group,from:Point,to:Point){
- const a=new THREE.Vector3(from.x,.85,from.z),b=new THREE.Vector3(to.x,.85,to.z);
- beam(root,a,b,.37,dark);
- const distance=a.distanceTo(b),n=Math.max(1,Math.ceil(distance/12));
- for(let i=0;i<=n;i++){const p=a.clone().lerp(b,i/n);box(root,.85,.7,.85,p.x,.35,p.z,steel);}
- for(const p of [a,b])cylinder(root,.57,.57,.24,p.x,.85,p.z,gold,16);
+ const points=routePoints(from,to).map(p=>new THREE.Vector3(p.x,p.y,p.z));
+ const path=new THREE.CurvePath<THREE.Vector3>();
+ for(let i=1;i<points.length;i++)path.add(new THREE.LineCurve3(points[i-1],points[i]));
+ const tube=new THREE.Mesh(new THREE.TubeGeometry(path,Math.max(1,points.length*2),.37,8,false),mat(dark));root.add(tube);
+ const n=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/12));
+ const supports=new THREE.InstancedMesh(new THREE.BoxGeometry(.85,.65,.85),mat(steel),n+1);
+ const matrix=new THREE.Matrix4();
+ for(let i=0;i<=n;i++){const t=i/n,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;matrix.makeTranslation(x,heightAt(x,z)+.32,z);supports.setMatrixAt(i,matrix);}supports.instanceMatrix.needsUpdate=true;root.add(supports);
+ for(const p of [points[0],points[points.length-1]])cylinder(root,.57,.57,.24,p.x,p.y,p.z,gold,16);
 }
 export function model(entity:Entity):THREE.Group{
  const root=new THREE.Group();
  if(entity.kind==="pipeline")pipe(root,entity.from,entity.to);
- else{if(entity.kind==="well")well(root);else tank(root);root.position.set(entity.at.x,0,entity.at.z);}
+ else{
+  const {x,z}=entity.at,r=entity.kind==="well"?4:6,f=footprint(x,z,r);
+  if(entity.kind==="well")well(root);else tank(root);
+  root.position.set(x,f.max+.06,z);
+  if(f.range>.10){const h=f.range+.25;if(entity.kind==="well")box(root,7.2,h,7.2,0,-h/2,0,"#706a5a");else cylinder(root,5.5,5.5,h,0,-h/2,0,"#706a5a");}
+ }
  root.userData.id=entity.id;return root;
 }
 export function disposeObject(root:THREE.Object3D){root.traverse(o=>{const m=o as THREE.Mesh;if(m.geometry)m.geometry.dispose();if(m.material)for(const a of Array.isArray(m.material)?m.material:[m.material])a.dispose();});}

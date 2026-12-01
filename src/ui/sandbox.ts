@@ -4,6 +4,8 @@ import type {IndustrialSandbox} from "../graphics/local3d/scene.ts";
 export function mountSandbox(onExit:()=>void){
  const screen=el("sandboxScreen"),canvasHost=el("sandboxCanvasHost"),status=el("sandboxStatus");
  let scene:IndustrialSandbox|null=null,entities:Entity[]=[],generation=0;
+ const grid=el<HTMLButtonElement>("sandboxGrid");let gridVisible=false;
+ grid.onclick=()=>{gridVisible=!gridVisible;grid.setAttribute("aria-pressed",String(gridVisible));scene?.setGrid(gridVisible);};
  const buttons=Array.from(screen.querySelectorAll<HTMLButtonElement>("[data-build-tool]"));
  function select(tool:Tool){for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.buildTool===tool));scene?.setTool(tool);}
  for(const b of buttons)b.onclick=()=>select(b.dataset.buildTool as Tool);
@@ -20,7 +22,7 @@ export function mountSandbox(onExit:()=>void){
    const {IndustrialSandbox}=await import("../graphics/local3d/scene.ts");
    const instance=await IndustrialSandbox.create(canvas,entities,(next,message)=>{if(id!==generation)return;entities=next;const n=counts(next);el("sandboxCounts").textContent=n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías";status.textContent=message;});
    if(id!==generation){instance.dispose();return;}
-   scene=instance;el("sandboxBackend").textContent=instance.backend;
+   scene=instance;instance.setGrid(gridVisible);el("sandboxBackend").textContent=instance.backend;
    for(const b of buttons)b.disabled=false;select("well");
   }catch(e){if(id===generation)status.textContent="No se pudo iniciar la escena 3D: "+String(e);}
  };

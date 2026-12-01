@@ -1,4 +1,5 @@
-export const GRID=4, HALF=96;
+import {GRID,HALF,footprint} from "./terrain.ts";
+export {GRID,HALF};
 export type Point={x:number;z:number};
 export type Building={id:string;kind:"well"|"storage";at:Point};
 export type Pipe={id:string;kind:"pipeline";from:Point;to:Point};
@@ -9,7 +10,7 @@ export function snap(p:Point):Point{return {x:Math.round(p.x/GRID)*GRID,z:Math.r
 export function inside(p:Point,margin=0):boolean{return Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=HALF-margin&&Math.abs(p.z)<=HALF-margin;}
 export function radius(kind:Building["kind"]):number{return kind==="well"?4:6;}
 export function canPlace(entities:Entity[],kind:Building["kind"],at:Point):boolean{
- return inside(at,radius(kind))&&!entities.some(e=>e.kind!=="pipeline"&&Math.hypot(e.at.x-at.x,e.at.z-at.z)<radius(e.kind)+radius(kind));
+ return inside(at,radius(kind))&&footprint(at.x,at.z,radius(kind)).range<=2.4&&!entities.some(e=>e.kind!=="pipeline"&&Math.hypot(e.at.x-at.x,e.at.z-at.z)<radius(e.kind)+radius(kind));
 }
 export function canPipe(entities:Entity[],from:Point,to:Point):boolean{
  return inside(from)&&inside(to)&&!same(from,to)&&!entities.some(e=>e.kind==="pipeline"&&((same(e.from,from)&&same(e.to,to))||(same(e.from,to)&&same(e.to,from))));
