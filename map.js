@@ -24,9 +24,9 @@ try{
   if(g.type==="MultiPolygon")return {...f,geometry:{...g,coordinates:g.coordinates.map(orient)}};
   return f;
  }
- const name=f=>f.properties?.name||"Territorio";
+ const name=f=>f.properties?.NAME||f.properties?.name||"Territorio";
  const palette=["#d9d9b6","#d9cdb5","#d4d9bd","#c9d6c3","#ded7bd","#e0cebc","#cbd8cf","#d9d1c5"];
- function fill(f){if(f.id==="010"||name(f)==="Antarctica")return "#e5e9e9";let h=0;for(const c of name(f))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
+ function fill(f){if(f.id==="010"||name(f)==="Antarctica")return "#e5e9e9";let h=0;for(const c of (f.properties?.SUBJECTO||name(f)))h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];}
  function tint(f){const c=String(f.properties?.featurecla||f.properties?.FEATURECLA||"").toLowerCase();
   if(/desert/.test(c))return "#dfc899";if(/mountain|range|plateau|highland|upland/.test(c))return "#b3a08d";if(/plain|lowland|basin|valley|depression|steppe/.test(c))return "#c2d1ae";if(/ice|glacier/.test(c))return "#e5e9e9";return null;}
  function record(f,color,withLabel=false){
@@ -36,7 +36,7 @@ try{
  }
  const records=(features,color,labels=false)=>features.map(f=>record(f,color(f),labels)).filter(Boolean);
  let countries=[],regions=[],physical=[],states=[],land=null,national=null,stateLines=null,chosen=null,chosenState=false;
- let countryLabels=[],stateLabels=[];
+ let countryLabels=[],stateLabels=[],historical=false;
  let width=1,height=1,dpr=1,base=1,t=d3.zoomIdentity,moving=false,ready=false,raf=0,dirty=true;
  let cacheBase=null,cacheDetail=null,cacheScale=1,cacheDirty=true,cacheTimer=0;
  let frames=0,lastFPS=0,lastHUD=0,lastPaint=0;
@@ -44,6 +44,7 @@ try{
  const intersects=(b,v)=>b[1][0]>=v[0][0]&&b[0][0]<=v[1][0]&&b[1][1]>=v[0][1]&&b[0][1]<=v[1][1];
  function drawVectors(c,detail,view,scale){
   c.lineJoin="round";c.lineCap="round";
+  if(historical&&land){c.fillStyle="#d9d9b6";c.fill(land.p);}
   for(const a of countries)if(intersects(a.b,view)){c.fillStyle=a.color;c.fill(a.p);}
   if(land&&physical.length){
    c.save();c.clip(land.p);c.globalAlpha=.8;
@@ -51,7 +52,7 @@ try{
    c.restore();
   }
   c.strokeStyle="#506264";c.lineWidth=.65/scale;
-  if(detail){
+  if(detail&&!historical){
    for(const a of regions)if(intersects(a.b,view))c.stroke(a.p);
    if(stateLines&&intersects(stateLines.b,view))c.stroke(stateLines.p);
   }
@@ -86,7 +87,7 @@ try{
  }
  function drawLabels(c,detail,s){
   const occupied=[];let count=0;
-  const sets=detail&&t.k>=3?[stateLabels,countryLabels]:[countryLabels];
+  const sets=detail&&t.k>=3&&!historical?[stateLabels,countryLabels]:[countryLabels];
   for(const set of sets){
    const state=set===stateLabels;
    c.font=(state?"500 ":"650 ")+(state?11:12)+"px system-ui,sans-serif";
@@ -109,7 +110,7 @@ try{
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=SEA;ctx.fillRect(0,0,width,height);
   ctx.save();ctx.translate(t.x,t.y);ctx.scale(s,s);
   const cached=detail?cacheDetail:cacheBase;
-  if(moving&&cached){
+  if(moving&&cached&&!cacheDirty){
    // Crop the snapshot to the visible area rather than rasterizing all polygons.
    const v=visible(),x=v[0][0],y=v[0][1],w=v[1][0]-x,h=v[1][1]-y;
    if(w>0&&h>0){const r=cached.width/W;ctx.drawImage(cached,x*r,y*r,w*r,h*r,x,y,w,h);}
@@ -161,10 +162,75 @@ try{
  target.on("click.select",event=>{
   if(!ready||event.defaultPrevented)return;
   const p=d3.pointer(event,canvas),x=(p[0]-t.x)/(base*t.k),y=(p[1]-t.y)/(base*t.k);
-  const st=t.k>=1.6?at(states,x,y):null;chosen=st||at(countries,x,y);chosenState=!!st;
+  const st=t.k>=1.6&&!historical?at(states,x,y):null;chosen=st||at(countries,x,y);chosenState=!!st;
   $("selection").textContent=chosen?chosen.n+(chosenState?" · EE. UU.":""):"Selecciona un país o estado";
   schedule();
  });
+
+ const HST=window.CrudoHistory;
+ let gameYear=1900,appliedYear=null,requestId=0,timer=null,loading=false;
+ const compiled=new Map();
+ function stop(){clearInterval(timer);timer=null;$("play").textContent="Avanzar";}
+ function controls(){
+  $("year").textContent=gameYear;$("yearSlider").value=gameYear;
+  $("prevYear").disabled=gameYear<=HST.min;$("nextYear").disabled=gameYear>=HST.max;
+  $("play").disabled=gameYear>=HST.max&&timer===null;
+ }
+ function notify(){window.dispatchEvent(new CustomEvent("crudo:year",{detail:{year:gameYear,borderYear:appliedYear}}));}
+ async function setYear(value){
+  const y=HST.normalize(value),snap=HST.snapshot(y),id=++requestId;
+  gameYear=y;controls();
+  if(snap===appliedYear){loading=false;$("borderYear").textContent="Fronteras de "+snap;notify();return true;}
+  loading=true;$("borderYear").textContent="Cargando fronteras de "+snap+"…";
+  try{
+   let rec=compiled.get(snap);
+   if(!rec){
+    const data=await HST.load(snap);
+    if(id!==requestId)return false;
+    rec=records(data.features.filter(f=>["Polygon","MultiPolygon"].includes(f.geometry?.type)).map(fix),fill,true);
+    if(!rec.length)throw Error("Mapa sin territorios");
+    compiled.set(snap,rec);
+    while(compiled.size>3)compiled.delete(compiled.keys().next().value);
+   }
+   if(id!==requestId)return false;
+   countries=rec;countryLabels=sortedLabels(countries,8);
+   historical=true;national=null;chosen=null;chosenState=false;
+   $("selection").textContent="Selecciona un territorio histórico";
+   appliedYear=snap;loading=false;
+   if(cacheBase){cacheBase.width=0;cacheBase.height=0;cacheBase=null;}
+   if(cacheDetail){cacheDetail.width=0;cacheDetail.height=0;cacheDetail=null;}
+   queueCache();schedule();
+   $("borderYear").textContent="Fronteras de "+snap;notify();
+   const next=HST.years.find(a=>a>snap);
+   if(next!==undefined)HST.load(next).catch(()=>{});
+   return true;
+  }catch(err){
+   if(id!==requestId)return false;
+   loading=false;stop();controls();
+   $("borderYear").textContent="Error al cargar "+snap+" · "+(appliedYear===null?"mapa moderno provisional":"se muestra "+appliedYear);
+   console.warn("CRUDO historical map",err);return false;
+  }
+ }
+ function play(){
+  if(timer!==null){stop();controls();return;}
+  if(gameYear>=HST.max)return;
+  $("play").textContent="Pausa";
+  timer=setInterval(()=>{
+   if(loading)return;
+   if(gameYear>=HST.max){stop();controls();return;}
+   setYear(gameYear+1).then(()=>{if(gameYear>=HST.max){stop();controls();}});
+  },Number($("speed").value));
+ }
+ function initCalendar(){
+  $("yearSlider").disabled=false;
+  $("play").onclick=play;
+  $("speed").onchange=()=>{if(timer!==null){stop();play();}};
+  $("prevYear").onclick=()=>{stop();setYear(gameYear-1);};
+  $("nextYear").onclick=()=>{stop();setYear(gameYear+1);};
+  $("yearSlider").oninput=()=>{stop();setYear($("yearSlider").value);};
+  window.CrudoCalendar={setYear,getYear:()=>gameYear,getBorderYear:()=>appliedYear,pause:stop};
+  controls();setYear(1900);
+ }
  function sortedLabels(list,min){return list.filter(a=>a.n!=="Antarctica"&&a.area>=min&&a.center&&Number.isFinite(a.center[0])).sort((a,b)=>b.area-a.area);}
  // Fetch optional layers concurrently; the national map is usable first.
  const optional=Promise.allSettled([get(urls.states),get(urls.regions),get(urls.physical)]);
@@ -173,7 +239,7 @@ try{
  countryLabels=sortedLabels(countries,8);
  land=record(topojson.feature(data,data.objects.land),null);
  national=record(topojson.mesh(data,data.objects.countries,(a,b)=>a!==b),null);
- ready=true;rebuild();schedule();
+ ready=true;rebuild();schedule();initCalendar();
  $("status").textContent="Países listos · cargando regiones y colores…";
  const [us,regional,geo]=await optional;
  let missing=[];
