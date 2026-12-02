@@ -65,3 +65,29 @@ test("default GPU backend initializes",async({page})=>{
  console.log("CRUDO_DEFAULT_BACKEND="+await page.locator("#status").textContent());
  await page.screenshot({path:"test-results/world-default.png"});
 });
+
+
+test("development date selector jumps forward and backward without advancing the clock",async({page})=>{
+ await mockSources(page);await page.goto("/?gpu=webgl");
+ await page.locator("#newGame").click();await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
+ await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
+ await page.locator("#beginScenario").click();
+ const open=page.locator("#devDateOpen"),dialog=page.locator("#devDateDialog"),input=page.locator("#devDateInput");
+ await open.click();await expect(dialog).toBeVisible();await expect(input).toHaveValue("1866-01-01");
+ await expect(input).toHaveAttribute("min","1866-01-01");await expect(input).toHaveAttribute("max","2024-12-31");
+ await input.fill("1900-06-15");await page.locator("#devDateApply").click();
+ await expect(dialog).toBeHidden();await expect(page.locator("#year")).toHaveText("15/06/1900");
+ await expect(page.locator("#borderYear")).toContainText("Mapa histórico de 1900",{timeout:30000});
+ await expect(page.locator("#pause")).toHaveAttribute("aria-pressed","true");
+ await expect(page.locator("#mapCities .industrial-city:visible")).toContainText("Pittsburgh");
+ await open.click();await input.fill("1901-02-03");await page.locator("#devDateApply").click();
+ await expect(page.locator("#year")).toHaveText("03/02/1901");await expect(page.locator("#borderYear")).toContainText("1900");
+ await open.click();await input.fill("1866-01-01");await page.locator("#devDateApply").click();
+ await expect(page.locator("#year")).toHaveText("01/01/1866");
+ await expect(page.locator("#borderYear")).toContainText("Mapa histórico de 1866",{timeout:30000});
+ await open.click();await input.fill("1900-01-01");await page.keyboard.press("Escape");await expect(dialog).toBeHidden();
+ await expect(page.locator("#startMenu")).toBeHidden();await expect(page.locator("#year")).toHaveText("01/01/1866");
+ await open.click();await input.fill("2025-01-01");await page.locator("#devDateApply").click();
+ await expect(dialog).toBeVisible();await page.locator("#devDateCancel").click();
+ await expect(page.locator("#year")).toHaveText("01/01/1866");
+});
