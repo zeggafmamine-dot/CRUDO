@@ -1,5 +1,6 @@
 import {GEO_CELL,GEO_SIZE,GEO_COUNT,cellCentre,drillSpec,type OilField} from "../construction/oil-geology.ts";
-import type {Entity} from "../construction/sandbox.ts";
+import type {Building,Entity} from "../construction/sandbox.ts";
+const isWell=(entity:Entity):entity is Building=>entity.kind==="well";
 import {MAP_HALF} from "../construction/real-map.js";
 const COLORS=["#be9858","#dba960","#b77f61","#9aab70","#7fabad","#a08ab3","#bfa56d","#879bc4","#c18082"];
 /** Independent development-only overhead board; does not reveal geology on the normal terrain. */
@@ -33,7 +34,7 @@ export class GeologyBoard{
  private pixelToCell(x:number,y:number){const m=this.metrics();return {x:(x-m.ox)/m.size,z:(y-m.oy)/m.size};}
  private scale(factor:number){this.zoom=Math.max(1,Math.min(8,this.zoom*factor));this.draw();}
  show(visible:boolean){this.root.hidden=!visible;if(visible){this.lastKey="";this.draw();}}
- refresh(){if(this.root.hidden)return;const total=this.field.totalRemaining,key=this.entities().filter(e=>e.kind==="well").map(e=>e.id+":"+e.level+":"+e.at.x+":"+e.at.z).join("|");if(total!==this.lastTotal||key!==this.lastKey)this.draw();}
+ refresh(){if(this.root.hidden)return;const total=this.field.totalRemaining,key=this.entities().filter(isWell).map(e=>e.id+":"+e.level+":"+e.at.x+":"+e.at.z).join("|");if(total!==this.lastTotal||key!==this.lastKey)this.draw();}
  draw(){
   if(this.root.hidden)return;
   this.cx=Math.max(0,Math.min(GEO_SIZE,this.cx));this.cz=Math.max(0,Math.min(GEO_SIZE,this.cz));
@@ -55,7 +56,7 @@ export class GeologyBoard{
    }
    if(i===this.selected){c.strokeStyle="#fff";c.lineWidth=2;c.strokeRect(px+1,py+1,size-2,size-2);}
   }
-  const wells=this.entities().filter(e=>e.kind==="well");
+  const wells=this.entities().filter(isWell);
   for(const e of wells){const spec=drillSpec(e.level),x=ox+(e.at.x+MAP_HALF)/GEO_CELL*size,z=oy+(e.at.z+MAP_HALF)/GEO_CELL*size,r=spec.radius/GEO_CELL*size;
    const survey=this.field.offer(e,1).survey;c.strokeStyle=survey.status==="active"?"#7af5ab":"#ff7770";c.fillStyle=survey.status==="active"?"#65dd8f22":"#ff605022";c.lineWidth=1.8;c.beginPath();c.arc(x,z,r,0,Math.PI*2);c.fill();c.stroke();c.fillStyle="#fff";c.beginPath();c.arc(x,z,3,0,Math.PI*2);c.fill();c.font="bold 11px system-ui";c.fillText("N"+(e.level??1),x,z-10);
   }
