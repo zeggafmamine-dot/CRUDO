@@ -9,3 +9,5 @@ Natural Earth: datos public domain (https://www.naturalearthdata.com/about/terms
 - OWID third-party data follow original providers' terms: https://ourworldindata.org/faqs . Cust et al. dataset link https://jamescust.com/data/ does not establish commercial reuse authorization on its own. Both remain development-only pending explicit rights review. Do not equate public access to commercial rights.
 
 Terrain update: the active ground materials use Poly Haven CC0 textures (see ASSETS.md). The build uses its public API under https://polyhaven.com/our-api with CRUDO User-Agent, and the game displays the Poly Haven source credit. Older 3DTexel terrain previews are historical, no longer requested. This does not resolve other commercial data rights.
+
+World atlas experiment: Natural Earth Gray Earth raster v3.2.0 is public domain per https://www.naturalearthdata.com/about/terms-of-use/ . Derived atlas JPGs preserve this source credit. Other historical and petroleum dataset commercial gates remain unchanged.

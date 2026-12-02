@@ -11,7 +11,7 @@ export interface Territory {
 }
 export const projection=d3.geoEquirectangular().scale(WORLD_WIDTH/(2*Math.PI)).translate([WORLD_WIDTH/2,WORLD_HEIGHT/2]).precision(.3);
 const path=d3.geoPath(projection);
-export const palette=["#cbb587","#c2af8a","#b9b9a2","#aaa990","#d4c09a","#c4a482","#b0b8b1","#c5b7a3"];
+export const palette=["#d9b677","#c4cba3","#b2c2d0","#d3aa98","#d7c6a2","#a4b9a4","#b5a3c8","#c9b5a0","#b1b8c5","#d8cba0","#c1a08b","#9ebbb8"];
 export function label(f:MapFeature):string{return String(f.properties?.name??f.properties?.Name??f.properties?.NAME??"Territorio");}
 export function fill(f:MapFeature):string {
   if(f.id==="010"||label(f)==="Antarctica")return "#d7dcda";

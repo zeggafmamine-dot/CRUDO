@@ -2,6 +2,7 @@ import * as THREE from "three/webgpu";
 import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import type {Polygon,Territory,XY} from "../geography/world.ts";
+import {ATLAS_STYLE,loadAtlas,planarUV,oceanPlane,graticule} from "./world-atlas.ts";
 
 export interface MapViewport {width:number;height:number;scale:number;x:number;y:number}
 export type ViewLevel="world"|"regional"|"local";
@@ -34,7 +35,10 @@ function release(group:THREE.Group){
 export class WorldRenderer {
   readonly scene=new THREE.Scene();
   readonly camera=new THREE.OrthographicCamera(0,1600,0,-800,.1,100);
+  private readonly backdrop=new THREE.Group();
   private readonly base=new THREE.Group();
+  private readonly coast=new THREE.Group();
+  private reliefEnabled=true;
   private readonly countries=new THREE.Group();
   private readonly terrain=new THREE.Group();
   private readonly borders=new THREE.Group();
@@ -42,10 +46,11 @@ export class WorldRenderer {
   private readonly oil=new THREE.Group();
   private readonly layers=new THREE.Group();
   readonly backend:string;
-  private constructor(private readonly renderer:THREE.WebGPURenderer,backend:string){
-    this.backend=backend;this.scene.background=new THREE.Color("#34454e");
+  private constructor(private readonly renderer:THREE.WebGPURenderer,backend:string,private readonly atlas:Awaited<ReturnType<typeof loadAtlas>>){
+    this.backend=backend;this.scene.background=new THREE.Color(ATLAS_STYLE.ocean);
+    this.backdrop.add(oceanPlane(atlas.ocean),graticule());
     this.camera.position.z=10;
-    this.scene.add(this.base,this.countries,this.terrain,this.borders,this.selection,this.oil,this.layers);
+    this.scene.add(this.backdrop,this.base,this.countries,this.terrain,this.coast,this.borders,this.selection,this.oil,this.layers);
   }
   static async create(canvas:HTMLCanvasElement):Promise<WorldRenderer>{
     const forceWebGL=new URLSearchParams(location.search).get("gpu")==="webgl";
@@ -53,7 +58,8 @@ export class WorldRenderer {
     try{
       await renderer.init();
       const backend=(renderer as unknown as {backend:{isWebGPUBackend?:boolean}}).backend;
-      return new WorldRenderer(renderer,backend.isWebGPUBackend?"WebGPU":"WebGL 2");
+      const atlas=await loadAtlas();canvas.dataset.atlasRelief=atlas.relief?"natural-earth":"vector-fallback";canvas.dataset.atlasOcean=atlas.geographicOcean?"bathymetry":"gradient";
+      return new WorldRenderer(renderer,backend.isWebGPUBackend?"WebGPU":"WebGL 2",atlas);
     }catch(error){renderer.dispose();throw error;}
   }
   private fill(group:THREE.Group,records:Territory[],order:number,mode:"land"|"country"|"terrain"){
@@ -66,9 +72,9 @@ export class WorldRenderer {
     }
     for(const b of batches.values()){
       if(!b.vertices.length)continue;
-      const geometry=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(b.vertices,3));
+      const geometry=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(b.vertices,3)).setAttribute("uv",new THREE.Float32BufferAttribute(planarUV(b.vertices),2));
       geometry.computeBoundingSphere();
-      const material=new THREE.MeshBasicMaterial({color:b.color,depthTest:mode==="country",depthWrite:mode==="country",toneMapped:false});
+      const material=new THREE.MeshBasicMaterial({color:b.color,map:mode!=="terrain"&&this.reliefEnabled?this.atlas.relief:null,depthTest:mode==="country",depthWrite:mode==="country",toneMapped:false});
       if(mode==="land"){material.stencilWrite=true;material.stencilRef=1;material.stencilFunc=THREE.AlwaysStencilFunc;material.stencilZPass=THREE.ReplaceStencilOp;}
       if(mode==="terrain"){material.stencilWrite=true;material.stencilRef=1;material.stencilFunc=THREE.EqualStencilFunc;material.stencilWriteMask=0;}
       const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=order;group.add(mesh);
@@ -84,11 +90,12 @@ export class WorldRenderer {
       const line=new LineSegments2(geometry,material);line.renderOrder=order;group.add(line);
     }
   }
-  setLand(land:Territory[]){this.fill(this.base,land,0,"land");}
-  setPhysical(physical:Territory[]){this.fill(this.terrain,physical,2,"terrain");}
-  setCountries(countries:Territory[]){this.fill(this.countries,countries,1,"country");this.lines(this.borders,countries,"#51483c",.7,3);}
-  setOil(records:Territory[]){this.lines(this.oil,records,"#111213",3,5);}
-  setSelected(records:Territory[]){this.lines(this.selection,records,"#dba23d",5,4);}
+  setLand(land:Territory[]){this.fill(this.base,land,0,"land");this.lines(this.coast,land,ATLAS_STYLE.coast,1.3,2.5);}
+  setPhysical(physical:Territory[]){if(!this.atlas.relief)this.fill(this.terrain,physical,2,"terrain");this.terrain.visible=this.reliefEnabled;}
+  setRelief(enabled:boolean){this.reliefEnabled=enabled;for(const group of [this.base,this.countries])for(const mesh of group.children){const m=(mesh as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>).material;m.map=enabled?this.atlas.relief:null;m.needsUpdate=true;}this.terrain.visible=enabled;}
+  setCountries(countries:Territory[]){this.fill(this.countries,countries,1,"country");this.lines(this.borders,countries,ATLAS_STYLE.border,.85,3);}
+  setOil(records:Territory[]){this.lines(this.oil,records,ATLAS_STYLE.oil,2.3,4);}
+  setSelected(records:Territory[]){this.lines(this.selection,records,ATLAS_STYLE.selection,3.8,5);}
   resize(width:number,height:number,dpr:number){this.renderer.setPixelRatio(Math.min(2,dpr));this.renderer.setSize(width,height,false);}
   render(v:MapViewport){
     this.camera.left=-v.x/v.scale;this.camera.right=(v.width-v.x)/v.scale;
@@ -97,5 +104,5 @@ export class WorldRenderer {
   }
   attachLayer(layer:SceneLayer){this.layers.add(layer.root);}
   detachLayer(layer:SceneLayer){this.layers.remove(layer.root);layer.dispose();}
-  dispose(){for(const g of [this.base,this.countries,this.terrain,this.borders,this.selection,this.oil])release(g);this.renderer.dispose();}
+  dispose(){for(const g of [this.backdrop,this.base,this.countries,this.terrain,this.coast,this.borders,this.selection,this.oil])release(g);this.atlas.dispose();this.renderer.dispose();}
 }

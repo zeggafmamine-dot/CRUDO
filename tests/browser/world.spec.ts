@@ -25,6 +25,9 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  await page.getByRole("button",{name:"Comenzar la partida"}).click();
  await expect(page.locator("#status")).toContainText("WebGL 2");
  await expect(page.locator("#year")).toHaveText("01/01/1866");
+ await expect(page.locator("#map")).toHaveAttribute("data-atlas-relief",/natural-earth|vector-fallback/);
+ await page.locator("#atlasRelief").click();await expect(page.locator("#atlasRelief")).toHaveAttribute("aria-pressed","false");
+ await page.locator("#atlasRelief").click();await expect(page.locator("#atlasRelief")).toHaveAttribute("aria-pressed","true");
  const box=await page.locator("#map").boundingBox();if(!box)throw Error("canvas");
  await page.mouse.click(box.x+(-79.66+180)/360*box.width,box.y+(90-41.61)/180*box.height);
  await expect(page.locator("#oilName")).toContainText("United States");

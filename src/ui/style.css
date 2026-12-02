@@ -107,7 +107,7 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fle
 @media(max-width:600px){.scenario-grid{grid-template-columns:1fr}.scenario-content{padding:10px 0}.scenario-card{min-height:110px}.intro-story{font-size:13px}}
 
 #mapLabels{position:absolute;pointer-events:none;overflow:hidden;z-index:1}
-#mapLabels span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:650 12px system-ui,sans-serif;color:#302a22;text-shadow:0 1px 1px #e7d8b9,1px 0 #e7d8b9,-1px 0 #e7d8b9,0 -1px #e7d8b9}
+#mapLabels span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px Georgia,"Times New Roman",serif;letter-spacing:.085em;text-transform:uppercase;color:#332c23;text-shadow:0 1px 2px #f4e4c5,1px 0 #eee1c5,-1px 0 #eee1c5,0 -1px #eee1c5}
 .panel,.oilbox{z-index:2}#error{z-index:6}
 #saveGame{color:#e4b75b}#menuNotice{color:#e4b75b;font-size:12px;min-height:1em}
 
@@ -137,3 +137,5 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:8px;fle
 .map-baku{background-image:linear-gradient(167deg,#aebdc3 0%,#aebdc3 24%,#a39175 25%,#c9b187 42%,#9f815b 43%,#c3ab80 64%,#a49576 65%)}.sandbox-map-content .scenario-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:740px){.sandbox-map-content .scenario-grid{grid-template-columns:1fr}}
 
 .sandbox-tools #sandboxCityBuild[aria-pressed=true]{background:#d6ad60;color:#211a0e;border-color:#e4c078}
+
+#mapFields{position:absolute;pointer-events:none;overflow:hidden;z-index:2}#mapFields span{position:absolute;transform:translate(-50%,-50%);width:7px;height:7px;background:#282722;border:1px solid #e6b94c;border-radius:50%;box-shadow:0 0 0 1px #38302280}#mapFields span[hidden]{display:none}.map-tools #atlasRelief[aria-pressed=true]{color:#e8c278;border-color:#ad8b49}#map{border:1px solid #59605a} .atlas-experiment{color:#d8b878;font-weight:bold}

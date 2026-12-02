@@ -25,6 +25,9 @@ export class WorldController {
   private readonly canvas=el<HTMLCanvasElement>("map");
   private readonly target=d3.select<HTMLCanvasElement,unknown>(this.canvas);
   private readonly labels=el("mapLabels");
+  private readonly fieldLayer=el("mapFields");
+  private readonly fieldPool:HTMLSpanElement[]=[];
+  private fieldPoints:XY[]=[];
   private readonly zoom=d3.zoom<HTMLCanvasElement,unknown>().scaleExtent([1,MAX_ZOOM]);
   private transform=d3.zoomIdentity;
   private width=1;private height=1;private base=1;private drawFrame=0;
@@ -54,6 +57,7 @@ export class WorldController {
     });
     new ResizeObserver(()=>this.resize()).observe(this.canvas.parentElement!);
     this.resize();
+    el<HTMLButtonElement>("atlasRelief").onclick=()=>{const button=el<HTMLButtonElement>("atlasRelief"),enabled=button.getAttribute("aria-pressed")!=="true";button.setAttribute("aria-pressed",String(enabled));this.gpu.setRelief(enabled);this.schedule();};
     el<HTMLButtonElement>("plus").onclick=()=>this.target.transition().duration(180).call(this.zoom.scaleBy,1.5);
     el<HTMLButtonElement>("minus").onclick=()=>this.target.transition().duration(180).call(this.zoom.scaleBy,1/1.5);
     el<HTMLButtonElement>("reset").onclick=()=>this.target.transition().duration(180).call(this.zoom.transform,d3.zoomIdentity);
@@ -99,6 +103,7 @@ export class WorldController {
     this.canvas.style.width=this.width+"px";this.canvas.style.height=this.height+"px";
     this.labels.style.width=this.width+"px";this.labels.style.height=this.height+"px";
     this.labels.style.left=this.canvas.offsetLeft+"px";this.labels.style.top=this.canvas.offsetTop+"px";
+    this.fieldLayer.style.cssText=this.labels.style.cssText;
     this.zoom.translateExtent([[0,0],[this.width,this.height]]);
     const x=Math.max(this.width*(1-k),Math.min(0,this.width/2-center[0]*this.base*k)),y=Math.max(this.height*(1-k),Math.min(0,this.height/2-center[1]*this.base*k));
     this.target.call(this.zoom.transform,d3.zoomIdentity.translate(x,y).scale(k));this.schedule();
@@ -109,11 +114,21 @@ export class WorldController {
     const {x,y,k}=this.transform,s=this.base*k;
     try{this.gpu.render({width:this.width,height:this.height,scale:s,x,y});}
     catch(e){this.pause();el("error").hidden=false;el("error").textContent="Error del motor gráfico: "+String(e);return;}
-    this.drawLabels(s);
+    this.drawLabels(s);this.drawFields(s);
     el("zoom").textContent="Zoom "+k.toFixed(1)+"×";
     el<HTMLButtonElement>("plus").disabled=k>=MAX_ZOOM-.001;el<HTMLButtonElement>("minus").disabled=k<=1.001;
     if(this.moving&&this.lastFrame&&now>this.lastFrame)el("fps").textContent="FPS: "+Math.round(1000/(now-this.lastFrame));
     this.lastFrame=now;
+  }
+  private drawFields(s:number){
+    const occupied=new Set<string>();let count=0;
+    for(const p of this.fieldPoints){if(count>=250)break;const x=p[0]*s+this.transform.x,y=p[1]*s+this.transform.y;
+      if(x<5||x>this.width-5||y<5||y>this.height-5)continue;
+      const cell=Math.floor(x/12)+":"+Math.floor(y/12);if(occupied.has(cell))continue;occupied.add(cell);
+      let dot=this.fieldPool[count];if(!dot){dot=document.createElement("span");this.fieldLayer.append(dot);this.fieldPool.push(dot);}
+      dot.style.left=x+"px";dot.style.top=y+"px";dot.hidden=false;count++;
+    }
+    for(let i=count;i<this.fieldPool.length;i++)this.fieldPool[i].hidden=true;
   }
   private drawLabels(s:number){
     const occupied:number[][]=[];let count=0;
@@ -123,12 +138,12 @@ export class WorldController {
       if(a.area*k*k<(k<1.6?620:400))continue;
       const x=a.center[0]*s+this.transform.x,y=a.center[1]*s+this.transform.y;
       if(x<12||x>this.width-12||y<8||y>this.height-8)continue;
-      const half=a.name.length*3.4+4,b=[x-half,y-8,x+half,y+8];
+      const half=a.name.length*4.3+5,b=[x-half,y-8,x+half,y+8];
       if(occupied.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;
       occupied.push(b);
       let label=this.labelPool[count];
       if(!label){label=document.createElement("span");this.labels.append(label);this.labelPool.push(label);}
-      label.textContent=a.name;label.hidden=false;label.style.left=x+"px";label.style.top=y+"px";count++;
+      label.textContent=a.name;label.hidden=false;label.style.fontSize=(a.area>5000?13:a.area>1100?11:9)+"px";label.style.left=x+"px";label.style.top=y+"px";count++;
     }
     for(let i=count;i<this.labelPool.length;i++)this.labelPool[i].hidden=true;
   }
@@ -160,7 +175,7 @@ export class WorldController {
     this.pause();this.snapshot=initialSnapshot(date,history.iso(date));this.panelOpen=false;this.selectedKey=null;this.updateSelection();
     this.target.interrupt().call(this.zoom.transform,d3.zoomIdentity);
     this.generation++;this.pending=null;this.failed=false;
-    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.labelRecords=[];this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
+    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.labelRecords=[];this.fieldPoints=[];this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
     this.controls();this.notify(false);await this.syncBorders();this.refreshOil(true);
   }
   async restore(snapshot:GameSnapshot){
@@ -200,6 +215,7 @@ export class WorldController {
     const year=+this.getDate().slice(0,4);if(!force&&year===this.oilYear)return;
     this.oilYear=year;this.petroleum=this.oilIndex.forYear(year);
     const {byTerritory,assigned,unassigned}=this.petroleum;
+    this.fieldPoints=[...byTerritory.values()].flatMap(items=>items.filter(item=>item.assignment==="geometry").map(item=>projection([item.field.lon,item.field.lat])).filter((p):p is XY=>!!p&&p.every(Number.isFinite)));
     this.gpu.setOil([...byTerritory.keys()].flatMap(k=>this.index.groups.get(k)??[]));
     el("oilCount").textContent=byTerritory.size+" territorios · "+assigned+" zonas asignadas";
     el("oilUnassigned").textContent=unassigned?unassigned+" sin frontera asignable":"";
