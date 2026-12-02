@@ -5,7 +5,7 @@ import {box} from "./models/primitives.ts";
 import {well} from "./models/wells.ts";
 import {storage} from "./models/storage.ts";
 import {pipe} from "./models/pipelines.ts";
-import {batch} from "./models/resources.ts";
+import {batch,ModelResources} from "./models/resources.ts";
 import {addSignal} from "./models/signals.ts";
 export {disposeObject} from "./models/resources.ts";
 export {setSignal} from "./models/signals.ts";
@@ -20,4 +20,43 @@ export function model(entity:Entity,buildings:Building[]=[]):THREE.Group{
   root.userData.level=level;
  }
  root.userData.id=entity.id;return root;
+}
+
+/** Bounded, scene-owned cache: 20 building templates and fixed pipe level resources.
+ * Mutable lamp materials, transforms, terrain foundations and instance buffers stay independent.
+ * Dispose live models before disposing the library.
+ */
+export class ModelLibrary {
+ private readonly resources=new ModelResources();
+ private readonly templates=new Map<string,THREE.Group>();
+ private closed=false;
+ get templateCount(){return this.templates.size;}
+ model(entity:Entity,buildings:Building[]=[]):THREE.Group{
+  if(this.closed)throw Error("Model library is disposed");
+  let root:THREE.Group;
+  if(entity.kind==="pipeline"){
+   root=new THREE.Group();pipe(root,entity,buildings,this.resources);
+  }else{
+   const level=normalizeLevel(entity.level),s=buildingSpec(entity.kind,level),key=entity.kind+":"+level;
+   let template=this.templates.get(key);
+   if(!template){
+    template=new THREE.Group();
+    if(entity.kind==="well")well(template,level,s);else storage(template,level,s);
+    batch(template);addSignal(template,s);this.resources.adopt(template);this.templates.set(key,template);
+   }
+   root=template.clone(true);
+   // Three.js shares mesh resources on clone. Each lamp must retain its own mutable color.
+   root.traverse(o=>{
+    if(o.userData.signalLamp){const lamp=o as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;lamp.material=lamp.material.clone();}
+   });
+   const {x,z}=entity.at,f=buildingFootprint(entity.at,entity.kind,level);
+   if(f.range>.10){
+    const h=f.range+.25,foundation=new THREE.Mesh(this.resources.geometry("foundation:unit",()=>new THREE.BoxGeometry(1,1,1)),this.resources.material("#706a5a"));
+    foundation.scale.set(s.width-.35,h,s.depth-.35);foundation.position.y=-h/2;root.add(foundation);
+   }
+   root.position.set(x,f.max+.06,z);root.userData.level=level;
+  }
+  root.userData.id=entity.id;return root;
+ }
+ dispose(){if(this.closed)return;this.closed=true;this.templates.clear();this.resources.dispose();}
 }

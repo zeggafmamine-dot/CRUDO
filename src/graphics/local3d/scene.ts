@@ -5,7 +5,7 @@ import {snap,inside,canPlace,canPipe,buildingFootprint,type Point,type Entity,ty
 import {intersections,pipeBlocked,type Crossing} from "../../construction/pipes.ts";
 import {buildingSpec,normalizeLevel} from "../../construction/buildings.ts";
 import {pipeSpec,type Reading} from "../../construction/flow.ts";
-import {model,disposeObject,setSignal} from "./models.ts";
+import {ModelLibrary,disposeObject,setSignal} from "./models.ts";
 import {createTerrain} from "./terrain.ts";
 import {heightAt,routePoints} from "../../construction/terrain.ts";
 import {IndustrialSimulation} from "../../simulation/industrial.ts";
@@ -27,6 +27,7 @@ export class IndustrialSandbox {
  private get pendingCrossing(){return this.simulation.pendingCrossing;}
  private line:THREE.Line|null=null;
  private meshes=new Map<string,THREE.Group>();
+ private readonly modelLibrary=new ModelLibrary();
  private tool:Tool="well";
  private first:Point|null=null;
  private frame=0;private observer:ResizeObserver;private down:{x:number;y:number}|null=null;private disposed=false;
@@ -123,7 +124,7 @@ export class IndustrialSandbox {
   this.rebuild(e);this.syncReadings();this.dirty=true;this.report("Tubería modificada · N"+e.level+".");
  }
  setGrid(visible:boolean){this.dirty=true;this.terrain.grid.visible=visible;this.canvas.dataset.grid=String(visible);}
- private addMesh(e:Entity){const g=model(e,this.buildings());this.meshes.set(e.id,g);this.objects.add(g);}
+ private addMesh(e:Entity){const g=this.modelLibrary.model(e,e.kind==="pipeline"?this.buildings():[]);this.meshes.set(e.id,g);this.objects.add(g);}
  private removeMesh(id:string){const mesh=this.meshes.get(id);if(mesh){this.objects.remove(mesh);disposeObject(mesh);this.meshes.delete(id);}if(this.selectedId===id){this.selectedId=null;this.inspected(null,null);}this.dirty=true;}
  private remove(id:string){if(this.simulation.remove(id)){this.removeMesh(id);this.syncReadings();}}
  private report(message:string){this.changed(this.entities,message);}
@@ -140,5 +141,5 @@ export class IndustrialSandbox {
  undo(){if(this.pendingCrossing)return;const result=this.simulation.undoLast();if(result){this.removeMesh(result.removed.id);for(const p of result.updated)this.rebuild(p);this.syncReadings();this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
  overview(){this.dirty=true;this.view.overview();}
  resetCamera(){this.dirty=true;this.view.reset();}
- dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
+ dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.modelLibrary.dispose();this.meshes.clear();this.renderer.dispose();}
 }
