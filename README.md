@@ -1,5 +1,5 @@
 # CRUDO — v0.3.0 alpha (development)
-Historical oil-industry strategy game. This branch is experimental. The stable game remains on [main](https://github.com/zeggafmamine-dot/CRUDO/tree/main) (v0.2.4).
+Historical oil-industry strategy game. The sole branch, `develop/v0.3.0`, contains the current experimental 3D game. The former 2D versions remain available in Git history.
 
 ## Run
 Node 22.12+ recommended:
@@ -11,18 +11,18 @@ npm run build
 npx playwright install chromium
 npm run test:browser
 ```
-For forced WebGL 2 use `?gpu=webgl`. The default renderer prefers WebGPU with its WebGL 2 fallback. Local dev uses localhost; deployed site requires HTTPS for WebGPU. The map is still flat; regional and local 3D terrain/construction are future layers. No Electron yet.
+For forced WebGL 2 use `?gpu=webgl`. The default renderer prefers WebGPU with its WebGL 2 fallback. Local dev uses localhost; deployed site requires HTTPS for WebGPU. The historical world map is flat; the separate 3D industrial laboratory is playable from the main menu. No Electron yet.
  
 ## Architecture
 See [architecture](docs/ARCHITECTURE.md), [licenses](docs/THIRD_PARTY.md) and [Blender/GLB pipeline](docs/ASSETS.md). Three.js consumes projected, triangulated polygons from D3, with geographic batches and screen-space oil borders. Historical snapshots, field discoveries, country production evidence, eight scenarios, narrative menu, day-by-day clock and 30/90 days/s remain in the new code. DOM labels replace Canvas 2D text. Local save/load stores the current date, scenario, camera, selected location and reserved simulation state fields. Supabase client adapter and draft SQL (saves, profiles, country/field catalogs) are available. RLS passed isolated PostgreSQL tests; no hosted project has been configured. There are no new economic mechanics.
 
 ## Validation and release
-CI builds only the development branch/PR and uploads an artifact; it does not deploy development to existing Pages. Deployment workflow requires manual dispatch on validated main and Pages configured to GitHub Actions. Do not merge before completing the [release checklist](docs/RELEASE_CHECKLIST.md), including real GPU, visual parity and licensing. A manually authorized Pages deploy requires docs/RELEASE_APPROVAL.md (intentionally absent). Production commercial distribution is blocked by unresolved data rights.
+CI builds and verifies the sole development branch and uploads an artifact. Automatic publication to the deleted `main` branch is retired. A future Pages deployment requires manual dispatch on `develop/v0.3.0`, Pages configured to GitHub Actions, and completion of the [release checklist](docs/RELEASE_CHECKLIST.md), including real GPU, visual parity and licensing. A manually authorized Pages deploy requires docs/RELEASE_APPROVAL.md (intentionally absent). Production commercial distribution is blocked by unresolved data rights.
 
 Known limitations: source reconstructions by year, uncertain field dates, offshore assignment by documented country, external source failures, no real measured FPS benchmark yet. Latest verified implementation: [CI 46718748891](https://github.com/zeggafmamine-dot/CRUDO/actions/runs/46718748891). See [validation log](docs/VALIDATION.md) for precise evidence and limitations. The lockfile is committed; use npm ci.
 
 ## Legacy notes
-See [stable README](https://github.com/zeggafmamine-dot/CRUDO/blob/main/README.md) for v0.2.4 and previous versions.
+Legacy standalone HTML/JavaScript versions were removed from the working tree; consult [Git history](https://github.com/zeggafmamine-dot/CRUDO/commit/66c3487fda8df0f467383063107a7c86e5f8bc91) for v0.2.4. Preview URLs below are historical and may no longer be accessible.
 
 ## Laboratorio industrial 3D
 Desde el menú principal: Modo desarrollo 3D. Terreno plano de 192×192 m, cuadrícula 4 m. Pozos de torre, depósitos cilíndricos y tuberías de dos clics. Cámara orbital, borrado y deshacer la última construcción. Las construcciones se conservan al volver al menú durante la sesión, no tras recargar. Modo independiente del calendario y de las partidas históricas. Modelos procedurales originales (sin recursos externos); no simula flujo de petróleo, costes ni producción. WebGPU preferente con fallback WebGL2; pruebas automáticas en Chromium.
