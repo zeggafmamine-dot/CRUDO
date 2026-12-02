@@ -1,4 +1,5 @@
 import type * as THREE from "three/webgpu";
+import {realMap} from "../../../construction/real-map.js";
 import {box,cylinder} from "./primitives.ts";
 import {plot,facade,house,gable,slab,glass,brick,asphalt,trim} from "./city-common.ts";
 import {stone,cream,slate,red,green,dark,columns,stair,car,tree,cross} from "./city-urban-common.ts";
@@ -10,7 +11,7 @@ export function civic(g:THREE.Group,kind:CityKind){
   facade(g,38,19,4,0,-10,cream,"modern");
   for(const x of [-20,20])facade(g,13,16,2,x,7,stone,"classic");
   box(g,12,3.6,7,0,2.1,7,glass);slab(g,16,8,4.2,0,9,cream);box(g,5,.95,.2,0,4.4,13.1,red);cross(g,0,4.4,13.23,.7);
-  for(const x of [-8,8]){car(g,x,17,cream,6);box(g,1.5,.15,1.7,x,2.29,17,red);}break;
+  if(realMap.id!=="newyork")for(const x of [-8,8]){car(g,x,17,cream,6);box(g,1.5,.15,1.7,x,2.29,17,red);}break;
  case "fire_station":
   box(g,22,6,14,0,3.3,-3,brick);gable(g,22.4,14.4,6.3,1.8,0,-3,slate);
   for(const x of [-6.5,0,6.5]){box(g,5.4,4,.2,x,2.3,4.1,dark);box(g,5.1,.22,.23,x,3.3,4.23,cream);}

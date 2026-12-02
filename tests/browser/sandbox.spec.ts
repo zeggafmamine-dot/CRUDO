@@ -115,10 +115,11 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-elevation-source","procedural");
  await expect(page.locator("#sandboxMapTitle")).toContainText("Nueva York");
  const cityCounts=await page.locator("#sandboxCounts").textContent();const n=Number(cityCounts?.match(/(\d+) edificios/)?.[1]);
- expect(n).toBeGreaterThanOrEqual(340);expect(n).toBeLessThanOrEqual(440);
- expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-pedestrians"))).toBeGreaterThan(0);
- expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-cars"))).toBeGreaterThan(0);
+ expect(n).toBeGreaterThanOrEqual(550);expect(n).toBeLessThanOrEqual(700);
+ expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-pedestrians"))).toBeGreaterThanOrEqual(500);
+ expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-cars"))).toBe(0);
  expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-chimneys"))).toBeGreaterThanOrEqual(5);
+ await expect(page.locator("#sandboxActivity")).toContainText("Coches: 0");
  await page.locator("#sandboxAnimation").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-urban-animation","false");
  expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-road-junctions"))).toBeGreaterThanOrEqual(35);
  await page.locator("#sandboxAnimation").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-urban-animation","true");await page.screenshot({path:"test-results/sandbox-newyork.png"});

@@ -4,7 +4,7 @@ import {buildingFootprint,isBuilding} from "../../construction/sandbox.ts";
 import {planUrbanActivity,travellerPosition,MAX_PEDESTRIANS,MAX_CARS,MAX_SMOKE,type UrbanActivityPlan} from "../../construction/urban-activity.ts";
 import {cameraGroundCeiling} from "./landscape.ts";
 type Batch=THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
-const CLOTH=["#586d83","#94654d","#b4a282","#536c59","#51454e","#94836a"],CAR=["#923e37","#667b8f","#d8cbb1","#4f6455","#555759","#aa8547"];
+const CLOTH=["#304966","#a04e37","#e1cf9f","#3e6650","#51354d","#b18b40"],CAR=["#923e37","#667b8f","#d8cbb1","#4f6455","#555759","#aa8547"];
 export class UrbanAnimation{
  readonly group=new THREE.Group();
  private readonly dummy=new THREE.Object3D();
@@ -46,11 +46,11 @@ export class UrbanAnimation{
   for(let i=0;i<this.plan.pedestrians.length;i++){
    const a=this.plan.pedestrians[i],p=travellerPosition(a,time,false),y=cameraGroundCeiling(p.x,p.z)+.24;
    const gait=Math.sin(time*8+a.phase*6.28),rightX=Math.cos(p.yaw),rightZ=-Math.sin(p.yaw);
-   this.part(this.body,i,p.x,y+1.05+Math.abs(gait)*.05,p.z,p.yaw);
+   this.part(this.body,i,p.x,y+1.25+Math.abs(gait)*.05,p.z,p.yaw,1.15,1.18,1.15);
    this.body.setColorAt(i,this.color.set(CLOTH[a.color]));
-   this.part(this.head,i,p.x,y+1.56+Math.abs(gait)*.05,p.z,p.yaw);
-   for(let j=0;j<4;j++){const side=j%2?1:-1,arm=j>=2,offset=side*(arm?.30:.13),swing=gait*side*(arm?-1:1);
-    this.part(this.limbs,i*4+j,p.x+rightX*offset,y+(arm?1.00:.31),p.z+rightZ*offset,p.yaw,1,1,1,swing*.62);}
+   this.part(this.head,i,p.x,y+1.84+Math.abs(gait)*.05,p.z,p.yaw,1.12,1.12,1.12);
+   for(let j=0;j<4;j++){const side=j%2?1:-1,arm=j>=2,offset=side*(arm?.34:.15),swing=gait*side*(arm?-1:1);
+    this.part(this.limbs,i*4+j,p.x+rightX*offset,y+(arm?1.18:.37),p.z+rightZ*offset,p.yaw,1.12,1.2,1.12,swing*.62);}
   }
   for(let i=0;i<this.plan.cars.length;i++){
    const a=this.plan.cars[i],p=travellerPosition(a,time,true),y=cameraGroundCeiling(p.x,p.z)+.24;
