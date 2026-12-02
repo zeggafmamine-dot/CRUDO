@@ -58,8 +58,8 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
  await expect(page.locator("#sandboxLevel option")).toHaveCount(10);
  await page.locator('[data-build-tool="road"]').click();await click(.40,.39);await click(.63,.62);await expect(page.locator("#sandboxCounts")).toContainText("1 vías");
- await page.locator('[data-build-tool="avenue"]').click();await click(.40,.62);await click(.63,.39);await expect(page.locator("#sandboxCounts")).toContainText("2 vías");
- await page.screenshot({path:"test-results/urban-roads.png"});await page.locator("#sandboxUndo").click();await page.locator("#sandboxUndo").click();
+ await page.locator('[data-build-tool="avenue"]').click();await click(.40,.62);await click(.63,.39);await expect(page.locator("#sandboxCounts")).toContainText("2 vías");await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-road-junctions","1");
+ await page.screenshot({path:"test-results/urban-roads.png"});await page.locator("#sandboxUndo").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-road-junctions","0");await page.locator("#sandboxUndo").click();
  await page.locator('[data-build-tool="well"]').click();await page.locator("#sandboxLevel").selectOption("10");
  await expect(page.locator("#sandboxLevelInfo")).toContainText("64 × 44 m");
  await click(.50,.50);await expect(page.locator("#sandboxCounts")).toContainText("1 pozos");

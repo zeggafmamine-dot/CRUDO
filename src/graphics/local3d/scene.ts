@@ -12,7 +12,9 @@ import {heightAt,routePoints} from "../../construction/terrain.ts";
 import {IndustrialSimulation} from "../../simulation/industrial.ts";
 import {hitBuilding,normalizePipeLevel} from "../../construction/operations.ts";
 import {SandboxPicking} from "./picking.ts";
-import {ROAD_SPECS,isRoadTool,roadPoint,canRoad,roadLength,type RoadKind} from "../../construction/roads.ts";
+import {ROAD_SPECS,isRoadTool,roadPoint,canRoad,roadLength,type RoadKind,type Road} from "../../construction/roads.ts";
+import {roadNetwork} from "../../construction/road-network.ts";
+import {roadModel} from "./models/roads.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
@@ -46,7 +48,7 @@ export class IndustrialSandbox {
   canvas.dataset.exteriorMeshes=String(this.terrain.exteriorMeshes);canvas.dataset.exteriorSource=realMap.height&&realMap.surroundings?"geographic":"procedural";canvas.dataset.terrainMaterial="splat-pbr-3";canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;
-  this.scene.add(this.objects,this.marker);for(const e of entities)this.addMesh(e);
+  this.scene.add(this.objects,this.marker);for(const e of entities)if(e.kind!=="road")this.addMesh(e);this.rebuildRoadNetwork();
   this.view.initialize();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
@@ -111,7 +113,7 @@ export class IndustrialSandbox {
   if(!this.first){if(!inside(q,ROAD_SPECS[kind].width/2))return;this.first=q;this.report("Selecciona el destino de "+ROAD_SPECS[kind].name.toLowerCase()+".");return;}
   const road=this.simulation.buildRoad(kind,this.first,q);
   if(!road){this.report("Vía inválida: fuera del mapa, demasiado corta, superpuesta o atraviesa un edificio.");return;}
-  this.addMesh(road);this.first=null;this.clearLine();this.syncReadings();this.dirty=true;
+  this.rebuildRoadNetwork();this.first=null;this.clearLine();this.syncReadings();this.dirty=true;
   this.report(ROAD_SPECS[kind].name+" construida · "+Math.round(roadLength(road))+" m.");
  }
  private async placePipe(q:Point){
@@ -134,9 +136,15 @@ export class IndustrialSandbox {
   this.rebuild(e);this.syncReadings();this.dirty=true;this.report("Tubería modificada · N"+e.level+".");
  }
  setGrid(visible:boolean){this.dirty=true;this.terrain.grid.visible=visible;this.canvas.dataset.grid=String(visible);}
+ private rebuildRoadNetwork(){
+  const roads=this.entities.filter((e):e is Road=>e.kind==="road"),plan=roadNetwork(roads);
+  for(const road of roads){const old=this.meshes.get(road.id);if(old){this.objects.remove(old);disposeObject(old);}
+   const group=new THREE.Group();group.userData.id=road.id;roadModel(group,road,plan.layouts.get(road.id));this.meshes.set(road.id,group);this.objects.add(group);}
+  this.canvas.dataset.roadJunctions=String(plan.junctions.length);this.dirty=true;
+ }
  private addMesh(e:Entity){const g=this.modelLibrary.model(e,e.kind==="pipeline"?this.buildings():[]);this.meshes.set(e.id,g);this.objects.add(g);}
  private removeMesh(id:string){const mesh=this.meshes.get(id);if(mesh){this.objects.remove(mesh);disposeObject(mesh);this.meshes.delete(id);}if(this.selectedId===id){this.selectedId=null;this.inspected(null,null);}this.dirty=true;}
- private remove(id:string){if(this.simulation.remove(id)){this.removeMesh(id);this.syncReadings();}}
+ private remove(id:string){const removed=this.simulation.remove(id);if(removed){this.removeMesh(id);if(removed.kind==="road")this.rebuildRoadNetwork();this.syncReadings();}}
  private report(message:string){this.changed(this.entities,message);}
  private place(p:Point){
   if(this.tool==="navigate"||this.tool==="operate")return;
@@ -148,7 +156,7 @@ export class IndustrialSandbox {
   const e=this.simulation.build(this.tool,p,this.level);if(!e){this.report("Terreno demasiado inclinado o espacio ocupado. Busca una zona más llana.");return;}
   this.addMesh(e);this.syncReadings();this.canvas.dataset.lastBuildingLevel=String(this.level);this.report(buildingSpec(this.tool,this.level).name+" construido"+(isCityKind(this.tool)?" · Modelo inicial":" · Nivel "+this.level)+".");
  }
- undo(){if(this.pendingCrossing)return;const result=this.simulation.undoLast();if(result){this.removeMesh(result.removed.id);for(const p of result.updated)this.rebuild(p);this.syncReadings();this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
+ undo(){if(this.pendingCrossing)return;const result=this.simulation.undoLast();if(result){this.removeMesh(result.removed.id);if(result.removed.kind==="road")this.rebuildRoadNetwork();for(const p of result.updated)this.rebuild(p);this.syncReadings();this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
  overview(){this.dirty=true;this.view.overview();}
  resetCamera(){this.dirty=true;this.view.reset();}
  dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();this.daylight.dispose();disposeObject(this.scene);this.modelLibrary.dispose();this.meshes.clear();this.renderer.dispose();}

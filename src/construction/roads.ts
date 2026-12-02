@@ -1,6 +1,7 @@
 import type {Building,Entity,Point} from "./sandbox.ts";
 import {inside,snap} from "./sandbox.ts";
 import {intersectsBuilding,project,canonical} from "./pipes.ts";
+import {planRoadNetwork,junctionBlocksBuilding} from "./road-network.ts";
 export const ROAD_SPECS={
  dirt_path:{name:"Camino de tierra",width:4,color:"#ad9268",edge:"#8d785a",rank:0},
  road:{name:"Carretera asfaltada",width:8,color:"#464b4e",edge:"#777b77",rank:1},
@@ -12,8 +13,12 @@ export function isRoadTool(tool:string):tool is RoadKind{return Object.hasOwn(RO
 export function roadLength(road:Pick<Road,"from"|"to">){return Math.hypot(road.to.x-road.from.x,road.to.z-road.from.z);}
 export function roadBlocksBuilding(road:Road,building:Building,level=building.level){return intersectsBuilding(road.from,road.to,building,level,ROAD_SPECS[road.roadType].width/2);}
 export function roadPoint(entities:Entity[],point:Point){
- let best:Point|null=null,d=4;
- for(const e of entities){if(e.kind!=="road")continue;const q=project(point,e.from,e.to);if(q.distance<=d){d=q.distance;best=canonical(q.at);}}
+ let best:Point|null=null,d=Infinity;
+ for(const e of entities){if(e.kind!=="road")continue;const tolerance=Math.max(4,ROAD_SPECS[e.roadType].width/2);
+  for(const p of [e.from,e.to]){const dist=Math.hypot(point.x-p.x,point.z-p.z);if(dist<=tolerance&&dist<d){best=p;d=dist;}}
+ }
+ if(best)return {...best};
+ for(const e of entities){if(e.kind!=="road")continue;const q=project(point,e.from,e.to);if(q.distance<=Math.max(4,ROAD_SPECS[e.roadType].width/2)&&q.distance<d){d=q.distance;best=canonical(q.at);}}
  return best??snap(point);
 }
 function overlapsRoute(from:Point,to:Point,road:Road){
@@ -27,5 +32,8 @@ export function canRoad(entities:Entity[],roadType:RoadKind,from:Point,to:Point)
  const margin=ROAD_SPECS[roadType].width/2;
  if(!inside(from,margin)||!inside(to,margin)||roadLength({from,to})<4-1e-6)return false;
  const candidate:Road={id:"candidate",kind:"road",roadType,from,to};
- return !entities.some(e=>e.kind==="road"?overlapsRoute(from,to,e):e.kind==="pipeline"?false:roadBlocksBuilding(candidate,e));
+ if(entities.some(e=>e.kind==="road"?overlapsRoute(from,to,e):e.kind==="pipeline"?false:roadBlocksBuilding(candidate,e)))return false;
+ const roads=entities.filter((e):e is Road=>e.kind==="road");
+ const plan=planRoadNetwork([...roads,candidate]);
+ return !plan.junctions.some(j=>j.roadIds.includes(candidate.id)&&entities.some(e=>e.kind!=="road"&&e.kind!=="pipeline"&&junctionBlocksBuilding(j,e)));
 }

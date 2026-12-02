@@ -2,6 +2,7 @@ import {GRID,HALF,heightAt} from "./terrain.ts";
 import {buildingSpec,isOilBuilding,isCityKind,type BuildingKind} from "./buildings.ts";
 import {intersectsBuilding,equalPoint,type Bridge} from "./pipes.ts";
 import {roadBlocksBuilding,type Road,type RoadKind} from "./roads.ts";
+import {roadNetwork,junctionBlocksBuilding} from "./road-network.ts";
 export {GRID,HALF};
 export type Point={x:number;z:number};
 export type Building={id:string;kind:BuildingKind;at:Point;level?:number;running?:boolean;stock?:number};
@@ -23,6 +24,7 @@ export function canPlace(entities:Entity[],kind:BuildingKind,at:Point,level=1):b
  const s=buildingSpec(kind,level);
  if(!inside(at)||Math.abs(at.x)+s.width/2>HALF||Math.abs(at.z)+s.depth/2>HALF)return false;
  if(entities.some(e=>{if(e.kind==="road")return roadBlocksBuilding(e,{id:"candidate",kind,at,level});if(e.kind==="pipeline")return (isCityKind(kind)||(!equalPoint(e.from,at)&&!equalPoint(e.to,at)))&&intersectsBuilding(e.from,e.to,{id:"candidate",kind,at,level});const b=buildingSpec(e.kind,e.level);return Math.abs(e.at.x-at.x)<(b.width+s.width)/2&&Math.abs(e.at.z-at.z)<(b.depth+s.depth)/2;}))return false;
+ if(roadNetwork(entities.filter((e):e is Road=>e.kind==="road")).junctions.some(j=>junctionBlocksBuilding(j,{id:"candidate",kind,at,level})))return false;
  return buildingFootprint(at,kind,level).range<=Math.max(2.4,Math.min(6,Math.min(s.width,s.depth)*.12));
 }
 export function canPipe(entities:Entity[],from:Point,to:Point):boolean{
