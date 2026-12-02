@@ -36,3 +36,9 @@ Ejecución exitosa https://github.com/zeggafmamine-dot/CRUDO/actions/runs/467178
 - `graphics/local3d/picking.ts` owns raycasting, terrain precision, selection priority and network snapping. `scene.ts` keeps input orchestration and graphics updates.
 - `construction/operations.ts` provides renderer-independent placement, footprint hits, upgrades, connections, operating state and storage draining. Existing spatial rules remain in `sandbox.ts` and `pipes.ts`.
 - Unit tests cover blocked placement, connected upgrades, level limits, operating state and draining independently of Three.js.
+
+## Modularization phase 4 — headless industrial simulation
+- `simulation/industrial.ts` owns installations, unique IDs, simulation time, readings, construction/operation actions, crossing transactions and the existing single-step construction undo. No Three.js or DOM dependency.
+- `advance(days)` allows deterministic headless time progression; `tick(timestamp, suspended)` preserves the existing browser pacing, pause and elapsed-time cap. A snapshot can be copied/restored for independent experiments; the UI continues to retain session entities as before.
+- The 3D scene calls simulation actions and synchronizes meshes/indicators only. Stale asynchronous crossing plans are rejected when state changes. Unit tests cover complete industrial loops, snapshots, timing and crossings.
+- Terrain still uses the shared map sampler: simultaneous simulations on different terrain maps require future terrain-instance isolation. Persistent save integration and AI training are not part of this phase.
