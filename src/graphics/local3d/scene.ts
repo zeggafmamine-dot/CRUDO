@@ -1,6 +1,7 @@
 import * as THREE from "three/webgpu";
 import {loadRealMap,realMap,SANDBOX_MAPS,type SandboxMapId} from "../../construction/real-map.js";
 import {SandboxCamera} from "./camera.ts";
+import {createDaylight} from "./daylight.ts";
 import {snap,inside,canPlace,canPipe,buildingFootprint,type Point,type Entity,type Tool} from "../../construction/sandbox.ts";
 import {intersections,pipeBlocked,type Crossing} from "../../construction/pipes.ts";
 import {buildingSpec,normalizeLevel} from "../../construction/buildings.ts";
@@ -14,6 +15,7 @@ import {SandboxPicking} from "./picking.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
+ private readonly daylight=createDaylight(this.scene);
  private view:SandboxCamera;
  private get camera(){return this.view.camera;}
  private picker:SandboxPicking;
@@ -36,14 +38,12 @@ export class IndustrialSandbox {
  private constructor(private canvas:HTMLCanvasElement,renderer:THREE.WebGPURenderer,entities:Entity[],private changed:(entities:Entity[],message:string)=>void,private inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void,private crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">){
   this.renderer=renderer;this.simulation=new IndustrialSimulation(entities);
   this.backend=(renderer as unknown as {backend:{isWebGPUBackend?:boolean}}).backend.isWebGPUBackend?"WebGPU":"WebGL 2";
-  this.scene.background=new THREE.Color("#93a9b5");this.scene.fog=new THREE.Fog("#93a9b5",3250,7500);
   this.view=new SandboxCamera(canvas,()=>{this.dirty=true;});
   this.picker=new SandboxPicking(canvas,this.camera,this.terrain,this.objects);
   canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
+  canvas.dataset.atmosphere="clear-day";
   canvas.dataset.exteriorMeshes=String(this.terrain.exteriorMeshes);canvas.dataset.exteriorSource=realMap.height&&realMap.surroundings?"geographic":"procedural";canvas.dataset.terrainMaterial="splat-pbr-3";canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);
   this.scene.add(this.terrain.group,this.terrain.grid);
-  this.scene.add(new THREE.HemisphereLight("#e3edff","#727056",1.3));
-  const sun=new THREE.DirectionalLight("#fff1d2",2.3);sun.position.set(-180,130,100);this.scene.add(sun);
   this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;
   this.scene.add(this.objects,this.marker);for(const e of entities)this.addMesh(e);
   this.view.initialize();
@@ -143,5 +143,5 @@ export class IndustrialSandbox {
  undo(){if(this.pendingCrossing)return;const result=this.simulation.undoLast();if(result){this.removeMesh(result.removed.id);for(const p of result.updated)this.rebuild(p);this.syncReadings();this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
  overview(){this.dirty=true;this.view.overview();}
  resetCamera(){this.dirty=true;this.view.reset();}
- dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.modelLibrary.dispose();this.meshes.clear();this.renderer.dispose();}
+ dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();this.daylight.dispose();disposeObject(this.scene);this.modelLibrary.dispose();this.meshes.clear();this.renderer.dispose();}
 }
