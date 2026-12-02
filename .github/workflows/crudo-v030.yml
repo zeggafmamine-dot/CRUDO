@@ -61,6 +61,42 @@ jobs:
       - name: Mark experimental preview
         if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.deploy
         run: printf '%s\n' 'CRUDO alpha — experimental non-commercial evaluation; data rights review pending.' > dist/PREVIEW.txt
+      # GitHub Pages serves one deployment per repository. Keep the stable root
+      # and add a separately built, pinned experimental version below /atlas/.
+      - name: Checkout pinned atlas preview
+        if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.deploy
+        uses: actions/checkout@v4
+        with:
+          ref: '4a24377978cb5459241b5b02147ac94652e63338'
+          path: atlas-preview-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.deploy
+        with:
+          python-version: '3.12'
+      - name: Build and verify isolated atlas preview
+        if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.deploy
+        working-directory: atlas-preview-source
+        env:
+          CRUDO_REQUIRE_ATLAS: '1'
+        run: |
+          set -euo pipefail
+          python -m pip install Pillow==11.3.0
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+          npm run test:browser -- tests/browser/world.spec.ts
+      - name: Add atlas preview without replacing main site
+        if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.deploy
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f atlas-preview-source/dist/index.html
+          test ! -e dist/atlas
+          mkdir -p dist/atlas
+          cp -a atlas-preview-source/dist/. dist/atlas/
+          printf '%s\n' 'CRUDO atlas experiment — non-commercial evaluation; independent local saves.' > dist/atlas/PREVIEW.txt
+          test -f dist/atlas/index.html
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
