@@ -40,3 +40,6 @@ Playable area remains 3072 m square, 8 m render mesh and 4 m construction grid. 
 
 ## Clear daytime atmosphere
 All sandbox maps use a texture-free TSL sky gradient (pale blue horizon to blue zenith) and matching pale blue fog. Fog runs from 4000 to 8500 m, fully blending into the sky before the unchanged 9000 m far clip. Brighter hemisphere light, warm ground bounce and slightly higher, warm-white directional sun. No shadow passes, new terrain assets, dynamic resolution or camera changes. Sky node is disposed on scene shutdown. The same renderer path supports WebGPU and WebGL2; visual validation remains subject to browser checks.
+
+### Horizon-only haze
+The daytime background reaches clear blue (#63b2f7) within approximately 0.86° above the world horizon. Only the narrow horizon band transitions into the pale blue terrain fog (#c9e6fa); the lower background matches distant fog to hide the terrain cutoff. Distance fog applies to scene objects, not to the renderer background. Terrain fog starts at 5200 m and ends at 8500 m. Camera, geometry, textures, lighting and render resolution remain unchanged. No clouds or additional draw calls beyond the existing background.

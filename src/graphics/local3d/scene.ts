@@ -41,7 +41,7 @@ export class IndustrialSandbox {
   this.view=new SandboxCamera(canvas,()=>{this.dirty=true;});
   this.picker=new SandboxPicking(canvas,this.camera,this.terrain,this.objects);
   canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
-  canvas.dataset.atmosphere="clear-day";
+  canvas.dataset.atmosphere="clear-horizon";
   canvas.dataset.exteriorMeshes=String(this.terrain.exteriorMeshes);canvas.dataset.exteriorSource=realMap.height&&realMap.surroundings?"geographic":"procedural";canvas.dataset.terrainMaterial="splat-pbr-3";canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;

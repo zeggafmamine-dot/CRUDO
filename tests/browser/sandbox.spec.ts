@@ -14,7 +14,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-terrain-material","splat-pbr-3");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  const canvas=page.locator("#sandboxCanvas");
- await expect(canvas).toHaveAttribute("data-atmosphere","clear-day");
+ await expect(canvas).toHaveAttribute("data-atmosphere","clear-horizon");
  await expect(canvas).toHaveAttribute("data-exterior-meshes","8");
  await expect(canvas).toHaveAttribute("data-exterior-source","procedural");
  const distance=async()=>Number(await canvas.getAttribute("data-camera-distance"));
