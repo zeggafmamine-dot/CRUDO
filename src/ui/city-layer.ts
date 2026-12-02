@@ -1,0 +1,21 @@
+import type {IndustrialCity} from "../simulation/cities.ts";
+export type LabelBounds=[number,number,number,number];
+export const overlaps=(a:LabelBounds,b:LabelBounds)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+export class CityLayer {
+ private readonly markers=new Map<string,{root:HTMLDivElement;label:HTMLSpanElement}>();
+ constructor(private readonly host:HTMLElement){}
+ resize(canvas:HTMLCanvasElement,width:number,height:number){Object.assign(this.host.style,{left:canvas.offsetLeft+"px",top:canvas.offsetTop+"px",width:width+"px",height:height+"px"});}
+ draw(cities:IndustrialCity[],s:number,xOffset:number,yOffset:number,width:number,height:number):LabelBounds[]{
+  const occupied:LabelBounds[]=[],visible=new Set<string>();
+  const dots:LabelBounds[]=[];
+  for(const city of cities){const x=city.point[0]*s+xOffset,y=city.point[1]*s+yOffset;if(x<5||x>width-5||y<5||y>height-5)continue;
+   const dot:LabelBounds=[x-6,y-6,x+6,y+6];if(dots.some(b=>overlaps(b,dot)))continue;dots.push(dot);visible.add(city.id);
+   let node=this.markers.get(city.id);if(!node){const root=document.createElement("div"),label=document.createElement("span");root.className="industrial-city";root.dataset.cityId=city.id;root.append(label);this.host.append(root);node={root,label};this.markers.set(city.id,node);}
+   node.root.hidden=false;node.root.style.left=x+"px";node.root.style.top=y+"px";node.root.dataset.territory=city.territoryKey;node.label.textContent=city.name;
+   const half=city.name.length*3.6+5,label:LabelBounds=[x-half,y-22,x+half,y-6];
+   node.label.hidden=label[0]<0||label[1]<0||label[2]>width||occupied.some(b=>overlaps(b,label));if(!node.label.hidden)occupied.push(label);
+  }
+  for(const [id,node] of this.markers)if(!visible.has(id))node.root.hidden=true;
+  return [...occupied,...dots];
+ }
+}

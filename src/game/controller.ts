@@ -1,6 +1,8 @@
 import * as d3 from "d3";
 import {feature} from "topojson-client";
 import {WorldRenderer} from "../graphics/world-renderer.ts";
+import {CityIndex,type IndustrialCity} from "../simulation/cities.ts";
+import {CityLayer,type LabelBounds} from "../ui/city-layer.ts";
 import {compile,fill,tint,projection,TerritoryIndex,WORLD_WIDTH,WORLD_HEIGHT,type Territory,type MapFeature,type XY} from "../geography/world.ts";
 import * as history from "../history/source.ts";
 import * as oil from "../industry/catalog.ts";
@@ -25,6 +27,9 @@ export class WorldController {
   private readonly canvas=el<HTMLCanvasElement>("map");
   private readonly target=d3.select<HTMLCanvasElement,unknown>(this.canvas);
   private readonly labels=el("mapLabels");
+  private readonly cityLayer=new CityLayer(el("mapCities"));
+  private cityIndex=new CityIndex(new TerritoryIndex([]));
+  private cities:IndustrialCity[]=[];
   private readonly fieldLayer=el("mapFields");
   private readonly fieldPool:HTMLSpanElement[]=[];
   private fieldPoints:XY[]=[];
@@ -103,6 +108,7 @@ export class WorldController {
     this.canvas.style.width=this.width+"px";this.canvas.style.height=this.height+"px";
     this.labels.style.width=this.width+"px";this.labels.style.height=this.height+"px";
     this.labels.style.left=this.canvas.offsetLeft+"px";this.labels.style.top=this.canvas.offsetTop+"px";
+    this.cityLayer.resize(this.canvas,this.width,this.height);
     this.fieldLayer.style.cssText=this.labels.style.cssText;
     this.zoom.translateExtent([[0,0],[this.width,this.height]]);
     const x=Math.max(this.width*(1-k),Math.min(0,this.width/2-center[0]*this.base*k)),y=Math.max(this.height*(1-k),Math.min(0,this.height/2-center[1]*this.base*k));
@@ -114,7 +120,7 @@ export class WorldController {
     const {x,y,k}=this.transform,s=this.base*k;
     try{this.gpu.render({width:this.width,height:this.height,scale:s,x,y});}
     catch(e){this.pause();el("error").hidden=false;el("error").textContent="Error del motor gráfico: "+String(e);return;}
-    this.drawLabels(s);this.drawFields(s);
+    const cityBounds=this.cityLayer.draw(this.cities,s,x,y,this.width,this.height);this.drawLabels(s,cityBounds);this.drawFields(s);
     el("zoom").textContent="Zoom "+k.toFixed(1)+"×";
     el<HTMLButtonElement>("plus").disabled=k>=MAX_ZOOM-.001;el<HTMLButtonElement>("minus").disabled=k<=1.001;
     if(this.moving&&this.lastFrame&&now>this.lastFrame)el("fps").textContent="FPS: "+Math.round(1000/(now-this.lastFrame));
@@ -130,8 +136,8 @@ export class WorldController {
     }
     for(let i=count;i<this.fieldPool.length;i++)this.fieldPool[i].hidden=true;
   }
-  private drawLabels(s:number){
-    const occupied:number[][]=[];let count=0;
+  private drawLabels(s:number,cityBounds:LabelBounds[]=[]){
+    const occupied:number[][]=[...cityBounds];let count=0;
     const records=this.labelRecords;
     for(const a of records){
       const k=this.transform.k;if(count>=90)break;
@@ -175,7 +181,7 @@ export class WorldController {
     this.pause();this.snapshot=initialSnapshot(date,history.iso(date));this.panelOpen=false;this.selectedKey=null;this.updateSelection();
     this.target.interrupt().call(this.zoom.transform,d3.zoomIdentity);
     this.generation++;this.pending=null;this.failed=false;
-    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.labelRecords=[];this.fieldPoints=[];this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
+    if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.cityIndex=new CityIndex(this.index);this.cities=[];this.labelRecords=[];this.fieldPoints=[];this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
     this.controls();this.notify(false);await this.syncBorders();this.refreshOil(true);
   }
   async restore(snapshot:GameSnapshot){
@@ -198,7 +204,7 @@ export class WorldController {
     try{
       const data=await history.at(this.getDate());if(id!==this.generation)return;
       const records=data.flatMap((f,i)=>{const r=compile(f,fill(f),i);return r?[r]:[];});if(!records.length)throw Error("Mapa histórico vacío");
-      this.gpu.setCountries(records);this.index=new TerritoryIndex(records);this.labelRecords=records.filter(r=>r.name!=="Antarctica"&&r.area>=8&&r.center.every(Number.isFinite)).sort((a,b)=>b.area-a.area);this.oilIndex=new OilIndex(this.index,this.oilRows);
+      this.gpu.setCountries(records);this.index=new TerritoryIndex(records);this.cityIndex=new CityIndex(this.index);this.labelRecords=records.filter(r=>r.name!=="Antarctica"&&r.area>=8&&r.center.every(Number.isFinite)).sort((a,b)=>b.area-a.area);this.oilIndex=new OilIndex(this.index,this.oilRows);
       this.period=p;this.pending=null;this.failed=false;this.oilYear=-1;
       this.selectedKey=this.snapshot.selectedLocation?this.index.at(projection(this.snapshot.selectedLocation)!)?.key??null:null;
       this.refreshOil(true);this.updateSelection();this.controls();this.schedule();
@@ -213,7 +219,7 @@ export class WorldController {
   private refreshOil(force=false){
     if(this.period!==history.period(this.getDate())){if(this.panelOpen){el("oilSummary").textContent="Actualizando fronteras históricas…";el("oilList").replaceChildren();el("oilEvidence").hidden=true;}return;}
     const year=+this.getDate().slice(0,4);if(!force&&year===this.oilYear)return;
-    this.oilYear=year;this.petroleum=this.oilIndex.forYear(year);
+    this.oilYear=year;this.cities=this.cityIndex.forYear(year);this.petroleum=this.oilIndex.forYear(year);
     const {byTerritory,assigned,unassigned}=this.petroleum;
     this.fieldPoints=[...byTerritory.values()].flatMap(items=>items.filter(item=>item.assignment==="geometry").map(item=>projection([item.field.lon,item.field.lat])).filter((p):p is XY=>!!p&&p.every(Number.isFinite)));
     this.gpu.setOil([...byTerritory.keys()].flatMap(k=>this.index.groups.get(k)??[]));
