@@ -63,6 +63,22 @@ export class WorldController {
     el<HTMLButtonElement>("minus").onclick=()=>this.target.transition().duration(180).call(this.zoom.scaleBy,1/1.5);
     el<HTMLButtonElement>("reset").onclick=()=>this.target.transition().duration(180).call(this.zoom.transform,d3.zoomIdentity);
     el<HTMLButtonElement>("usa").onclick=()=>{const p=projection([-98,39]);if(p)this.centerOn(p,5);};
+    const dateDialog=el<HTMLDialogElement>("devDateDialog"),dateInput=el<HTMLInputElement>("devDateInput"),dateForm=el<HTMLFormElement>("devDateForm");
+    dateInput.min=history.MIN;dateInput.max=history.MAX;
+    el("devDateRange").textContent=history.MIN.split("-").reverse().join("/")+" – "+history.MAX.split("-").reverse().join("/");
+    el<HTMLButtonElement>("devDateOpen").onclick=()=>{
+      this.pause();dateInput.value=this.getDate();dateInput.setCustomValidity("");dateDialog.showModal();dateInput.focus();
+    };
+    el<HTMLButtonElement>("devDateCancel").onclick=()=>dateDialog.close();
+    dateInput.oninput=()=>dateInput.setCustomValidity("");
+    dateForm.onsubmit=event=>{
+      event.preventDefault();
+      const value=dateInput.value;
+      if(!value||value<history.MIN||value>history.MAX){dateInput.setCustomValidity("Elige una fecha dentro del intervalo histórico.");dateInput.reportValidity();return;}
+      try{if(history.iso(value)!==value)throw Error("Fecha fuera de rango");}
+      catch{dateInput.setCustomValidity("Fecha no válida.");dateInput.reportValidity();return;}
+      dateDialog.close();void this.setDate(value);
+    };
     el<HTMLButtonElement>("pause").onclick=()=>this.pause();
     el<HTMLButtonElement>("play").onclick=()=>this.play(30);
     el<HTMLButtonElement>("fast").onclick=()=>this.play(90);
@@ -145,6 +161,7 @@ export class WorldController {
   private controls(){
     const d=el<HTMLTimeElement>("year");d.dateTime=this.getDate();d.textContent=this.getDate().split("-").reverse().join("/");
     const disabled=this.period!==history.period(this.getDate())||!!this.pending||this.failed||this.getDate()>=history.MAX;
+    el<HTMLButtonElement>("devDateOpen").disabled=!!this.pending;
     el<HTMLButtonElement>("play").disabled=disabled;el<HTMLButtonElement>("fast").disabled=disabled;
     for(const [id,speed] of [["pause",0],["play",30],["fast",90]] as const)el(id).setAttribute("aria-pressed",String(this.clock.speed===speed));
   }

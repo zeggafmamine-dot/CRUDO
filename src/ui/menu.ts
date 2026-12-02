@@ -62,7 +62,7 @@ export function mountMenu(gameReady:Promise<WorldController>){
   };
   window.addEventListener("crudo:year",status);
   window.addEventListener("crudo:map-error",()=>{if(!intro.hidden)el("introStatus").textContent="No se pudo cargar el mapa histórico. Puedes reintentar desde el juego.";});
-  document.addEventListener("keydown",event=>{if(event.key!=="Escape")return;event.preventDefault();if(!intro.hidden){app?.pause();gameView();}else if(!picker.hidden||!mapPicker.hidden)home();else if(!menu.hidden){if(started)gameView();}else home();});
+  document.addEventListener("keydown",event=>{if(event.key!=="Escape")return;if((el("devDateDialog") as HTMLDialogElement).open)return;event.preventDefault();if(!intro.hidden){app?.pause();gameView();}else if(!picker.hidden||!mapPicker.hidden)home();else if(!menu.hidden){if(started)gameView();}else home();});
   gameReady.then(controller=>{app=controller;}).catch(e=>note("No se pudo iniciar el motor: "+String(e)));
   home();
 }

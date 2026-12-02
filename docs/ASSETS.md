@@ -49,3 +49,6 @@ Nine original industrial, logistics, financial and public models plus twelve res
 
 ## Industrial cities (world map)
 161 original gameplay city seeds, approximate geographic centres, provisional industrial activation years (not historical founding dates or economic evidence). Industrialization proxy grows two points annually and unlocks the first eligible city at 20/100. One city per current historical territory, chosen by earliest activation; territorial ownership recomputed on border updates, not modern country codes. Regions without a mapped seed have no automatic city. Grey 10px markers, name above, overlap culling and pooled DOM, no oil or economy dependency and no save schema change. Both map styles share the same catalogue. This is a preliminary progression model, not an actual industrial economy.
+
+## Development date selector
+The world-map clock has a development-only date dialog, accepting any calendar day from 1866-01-01 through 2024-12-31. Opening pauses the clock; confirmation uses the existing historical controller setDate path, including backward jumps, border loading, city and oil chronology refresh. Invalid/out-of-range dates are rejected. Border geometry remains a reconstruction of the most recent available source snapshot, not an exact daily historical reconstruction. Both map styles include the tool; saves and 3D terrain are unchanged.
