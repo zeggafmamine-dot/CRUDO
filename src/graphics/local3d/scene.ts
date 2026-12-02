@@ -12,6 +12,7 @@ import {heightAt,routePoints} from "../../construction/terrain.ts";
 import {IndustrialSimulation} from "../../simulation/industrial.ts";
 import {hitBuilding,normalizePipeLevel} from "../../construction/operations.ts";
 import {SandboxPicking} from "./picking.ts";
+import {ROAD_SPECS,isRoadTool,roadPoint,canRoad,roadLength,type RoadKind} from "../../construction/roads.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
@@ -78,11 +79,11 @@ export class IndustrialSandbox {
   this.frame=requestAnimationFrame(this.loop);
  };
  private onDown=(e:PointerEvent)=>{this.view.cancelZoom();this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
- private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(this.pendingCrossing||e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;if(this.tool==="operate"||this.tool==="navigate"){this.inspectAt(e);return;}const p=this.picker.point(e,true);if(p){if(this.tool==="pipeline")void this.placePipe(this.picker.networkPoint(this.entities,p,true));else if((this.tool==="well"||this.tool==="storage"||isCityKind(this.tool))&&hitBuilding(this.entities,p)){this.setTool("operate");this.inspectAt(e);}else this.place(p);}this.dirty=true;};
- private onMove=(e:PointerEvent)=>{if(e.buttons||this.view.zooming){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase"||this.tool==="operate")return;this.dirty=true;const p=this.picker.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?this.picker.networkPoint(this.entities,p):snap(p);if(this.tool==="pipeline"){this.marker.scale.set(4,1,4);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);}else{const s=buildingSpec(this.tool,this.level);this.marker.scale.set(s.width,1,s.depth);this.marker.position.set(q.x,buildingFootprint(q,this.tool,this.level).max+.24,q.z);}this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||(canPipe(this.entities,this.first,q)&&!pipeBlocked(this.entities,this.first,q)&&!intersections(this.first,q,this.pipes()).overlap)):canPlace(this.entities,this.tool,q,this.level);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
+ private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(this.pendingCrossing||e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;if(this.tool==="operate"||this.tool==="navigate"){this.inspectAt(e);return;}const p=this.picker.point(e,true);if(p){if(this.tool==="pipeline")void this.placePipe(this.picker.networkPoint(this.entities,p,true));else if(isRoadTool(this.tool))this.placeRoad(this.tool,roadPoint(this.entities,p));else if((this.tool==="well"||this.tool==="storage"||isCityKind(this.tool))&&hitBuilding(this.entities,p)){this.setTool("operate");this.inspectAt(e);}else this.place(p);}this.dirty=true;};
+ private onMove=(e:PointerEvent)=>{if(e.buttons||this.view.zooming){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase"||this.tool==="operate")return;this.dirty=true;const p=this.picker.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?this.picker.networkPoint(this.entities,p):isRoadTool(this.tool)?roadPoint(this.entities,p):snap(p);if(isRoadTool(this.tool)){const w=ROAD_SPECS[this.tool].width;this.marker.scale.set(w,1,w);this.marker.position.set(q.x,heightAt(q.x,q.z)+.4,q.z);}else if(this.tool==="pipeline"){this.marker.scale.set(4,1,4);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);}else{const s=buildingSpec(this.tool,this.level);this.marker.scale.set(s.width,1,s.depth);this.marker.position.set(q.x,buildingFootprint(q,this.tool,this.level).max+.24,q.z);}this.marker.visible=true;const good=isRoadTool(this.tool)?(!this.first||canRoad(this.entities,this.tool,this.first,q)):this.tool==="pipeline"?(!this.first||(canPipe(this.entities,this.first,q)&&!pipeBlocked(this.entities,this.first,q)&&!intersections(this.first,q,this.pipes()).overlap)):canPlace(this.entities,this.tool,q,this.level);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if((this.tool==="pipeline"||isRoadTool(this.tool))&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
  private onLeave=()=>{this.dirty=true;this.marker.visible=false;this.clearLine();};
  private clearLine(){if(this.line){this.scene.remove(this.line);disposeObject(this.line);this.line=null;}}
- setTool(tool:Tool){this.dirty=true;this.tool=tool;if(isCityKind(tool))this.level=1;if(tool!=="operate"){this.selectedId=null;this.inspected(null,null);}this.first=null;this.clearLine();this.marker.visible=false;this.report(tool==="pipeline"?"Tubería: selecciona el origen.":tool==="erase"?"Haz clic sobre una instalación para eliminarla.":tool==="navigate"?"Arrastra para desplazarte; botón derecho para girar.":tool==="operate"?"Selecciona un edificio o tubería para gestionarlo.":"Haz clic en el terreno para construir.");}
+ setTool(tool:Tool){this.dirty=true;this.tool=tool;if(isCityKind(tool))this.level=1;if(tool!=="operate"){this.selectedId=null;this.inspected(null,null);}this.first=null;this.clearLine();this.marker.visible=false;this.report(isRoadTool(tool)?ROAD_SPECS[tool].name+" · "+ROAD_SPECS[tool].width+" m · selecciona el origen.":tool==="pipeline"?"Tubería: selecciona el origen.":tool==="erase"?"Haz clic sobre una instalación para eliminarla.":tool==="navigate"?"Arrastra para desplazarte; botón derecho para girar.":tool==="operate"?"Selecciona un edificio o tubería para gestionarlo.":"Haz clic en el terreno para construir.");}
  setLevel(level:number){this.level=normalizeLevel(level);this.marker.visible=false;this.dirty=true;if(this.tool==="well"||this.tool==="storage"){const s=buildingSpec(this.tool,this.level);this.report("Nivel "+this.level+" · "+s.name+" · "+s.width+" × "+s.depth+" m");}}
  setPipeLevel(level:number){this.pipeLevel=normalizePipeLevel(level);this.first=null;this.clearLine();this.report("Tubería N"+this.pipeLevel+" · "+pipeSpec(this.pipeLevel).capacity+" barriles/día · selecciona el origen.");}
  private syncReadings(){
@@ -98,7 +99,7 @@ export class IndustrialSandbox {
  }
  private rebuild(e:Entity){const old=this.meshes.get(e.id);if(old){this.objects.remove(old);disposeObject(old);}this.addMesh(e);this.dirty=true;}
  upgradeSelected(){
-  const e=this.simulation.get(this.selectedId);if(!e||e.kind==="pipeline")return;
+  const e=this.simulation.get(this.selectedId);if(!e||e.kind==="pipeline"||e.kind==="road")return;
   const result=this.simulation.upgrade(e.id);
   if(!result){this.report("Mejora bloqueada: falta espacio, terreno adecuado o nivel máximo.");return;}
   this.rebuild(result.entity);for(const p of result.connected)this.rebuild(p);
@@ -106,6 +107,13 @@ export class IndustrialSandbox {
  }
  drainSelected(){const e=this.simulation.get(this.selectedId);if(e?.kind!=="storage")return;const volume=this.simulation.drain(e.id)??0;this.syncReadings();this.report(Math.round(volume)+" barriles retirados (prueba de desarrollo).");}
  setSpeed(speed:number){this.simulation.setSpeed(speed);this.report(this.simulation.speed?"Simulación ×"+this.simulation.speed:"Simulación pausada.");}
+ private placeRoad(kind:RoadKind,q:Point){
+  if(!this.first){if(!inside(q,ROAD_SPECS[kind].width/2))return;this.first=q;this.report("Selecciona el destino de "+ROAD_SPECS[kind].name.toLowerCase()+".");return;}
+  const road=this.simulation.buildRoad(kind,this.first,q);
+  if(!road){this.report("Vía inválida: fuera del mapa, demasiado corta, superpuesta o atraviesa un edificio.");return;}
+  this.addMesh(road);this.first=null;this.clearLine();this.syncReadings();this.dirty=true;
+  this.report(ROAD_SPECS[kind].name+" construida · "+Math.round(roadLength(road))+" m.");
+ }
  private async placePipe(q:Point){
   if(!inside(q)||this.pendingCrossing)return;
   if(!this.first){this.first=q;this.report("Selecciona el destino de la tubería.");return;}
@@ -136,7 +144,7 @@ export class IndustrialSandbox {
    const id=this.picker.firstId();
    if(id){this.remove(String(id));this.report("Instalación eliminada.");}return;
   }
-  if(this.tool==="pipeline")return;
+  if(this.tool==="pipeline"||isRoadTool(this.tool))return;
   const e=this.simulation.build(this.tool,p,this.level);if(!e){this.report("Terreno demasiado inclinado o espacio ocupado. Busca una zona más llana.");return;}
   this.addMesh(e);this.syncReadings();this.canvas.dataset.lastBuildingLevel=String(this.level);this.report(buildingSpec(this.tool,this.level).name+" construido"+(isCityKind(this.tool)?" · Modelo inicial":" · Nivel "+this.level)+".");
  }

@@ -57,7 +57,10 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxMapTitle")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
  await expect(page.locator("#sandboxLevel option")).toHaveCount(10);
- await page.locator("#sandboxLevel").selectOption("10");
+ await page.locator('[data-build-tool="road"]').click();await click(.40,.39);await click(.63,.62);await expect(page.locator("#sandboxCounts")).toContainText("1 vías");
+ await page.locator('[data-build-tool="avenue"]').click();await click(.40,.62);await click(.63,.39);await expect(page.locator("#sandboxCounts")).toContainText("2 vías");
+ await page.screenshot({path:"test-results/urban-roads.png"});await page.locator("#sandboxUndo").click();await page.locator("#sandboxUndo").click();
+ await page.locator('[data-build-tool="well"]').click();await page.locator("#sandboxLevel").selectOption("10");
  await expect(page.locator("#sandboxLevelInfo")).toContainText("64 × 44 m");
  await click(.50,.50);await expect(page.locator("#sandboxCounts")).toContainText("1 pozos");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-last-building-level","10");
@@ -98,6 +101,8 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="oilcreek"]').click();
  await expect(page.locator("#sandboxCityKind")).toBeEnabled({timeout:30000});
  await expect(page.locator("#sandboxCityKind option")).toHaveCount(41);
+ await expect(page.locator('[data-build-tool="dirt_path"]')).toBeEnabled();await expect(page.locator('[data-build-tool="road"]')).toBeEnabled();await expect(page.locator('[data-build-tool="avenue"]')).toBeEnabled();
+ await page.locator('[data-build-tool="road"]').click();await expect(page.locator("#sandboxStatus")).toContainText("8 m");
  await page.locator("#sandboxCityKind").selectOption("hospital");await expect(page.locator("#sandboxCityInfo")).toContainText("60 × 48 m");
  await page.locator("#sandboxCityKind").selectOption("train_station");await expect(page.locator("#sandboxCityInfo")).toContainText("76 × 48 m");
  await page.locator("#sandboxCityKind").selectOption("cottage");await page.locator("#sandboxCityBuild").click();

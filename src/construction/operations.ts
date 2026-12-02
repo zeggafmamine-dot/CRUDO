@@ -5,7 +5,7 @@ import {equalPoint,upgradeAllowed} from "./pipes.ts";
 /** Construction and operating rules shared by UI, simulation and future AI. */
 export function hitBuilding(entities:Entity[],p:Point):Building|undefined{
  return entities.find((e):e is Building=>{
-  if(e.kind==="pipeline")return false;
+  if(e.kind==="pipeline"||e.kind==="road")return false;
   const s=buildingSpec(e.kind,e.level);
   return Math.abs(p.x-e.at.x)<=s.width/2+.5&&Math.abs(p.z-e.at.z)<=s.depth/2+.5;
  });

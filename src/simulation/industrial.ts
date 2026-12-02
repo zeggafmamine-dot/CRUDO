@@ -1,9 +1,10 @@
-import {inside,canPipe,type Building,type Entity,type Pipe,type Point} from "../construction/sandbox.ts";
+import {isBuilding,inside,canPipe,type Building,type Entity,type Pipe,type Point} from "../construction/sandbox.ts";
 import {type BuildingKind,buildingLevel,isOilBuilding} from "../construction/buildings.ts";
 import {intersections,pipeBlocked,type Crossing} from "../construction/pipes.ts";
 import {planPipeline,type CrossingChoice} from "../construction/pipeline-plan.ts";
 import {createBuilding,canUpgradeBuilding,upgradeBuilding,toggleBuilding,drainStorage,normalizePipeLevel} from "../construction/operations.ts";
 import {FlowSolver,DAYS_PER_SECOND,type Reading} from "../construction/flow.ts";
+import {canRoad,type Road,type RoadKind} from "../construction/roads.ts";
 
 export type ConnectResult={status:"ready";pipe:Pipe;updated:Pipe[]}|{status:"cancelled"}|{status:"invalid";message:string};
 export type UndoResult={removed:Entity;updated:Pipe[]};
@@ -35,7 +36,7 @@ export class IndustrialSimulation {
  get flowTopologyBuilds(){return this.flow.topologyBuilds;}
  get(id:string|null){return this.state.find(e=>e.id===id);}
  reading(id:string){return this.readings.get(id)??null;}
- buildings(){return this.state.filter((e):e is Building=>e.kind!=="pipeline");}
+ buildings(){return this.state.filter(isBuilding);}
  pipes(){return this.state.filter((e):e is Pipe=>e.kind==="pipeline");}
  snapshot():IndustrialSnapshot{return {day:this.day,speed:this.speed,entities:structuredClone(this.state)};}
  static restore(snapshot:IndustrialSnapshot){return new IndustrialSimulation(structuredClone(snapshot.entities),snapshot.day,snapshot.speed);}
@@ -62,12 +63,17 @@ export class IndustrialSimulation {
   const e=createBuilding(this.state,kind,point,buildingLevel(kind,level),()=>this.nextId());
   if(!e)return null;this.state.push(e);this.changed();return e;
  }
- canUpgrade(id:string){const e=this.get(id);return !!e&&e.kind!=="pipeline"&&canUpgradeBuilding(this.state,e);}
- upgrade(id:string){const e=this.get(id);if(!e||e.kind==="pipeline")return null;
+ buildRoad(roadType:RoadKind,from:Point,to:Point):Road|null{
+  if(this.connecting||!canRoad(this.state,roadType,from,to))return null;
+  const road:Road={id:this.nextId(),kind:"road",roadType,from:{...from},to:{...to}};
+  this.state.push(road);this.changed();return road;
+ }
+ canUpgrade(id:string){const e=this.get(id);return !!e&&isBuilding(e)&&canUpgradeBuilding(this.state,e);}
+ upgrade(id:string){const e=this.get(id);if(!e||!isBuilding(e))return null;
   const connected=upgradeBuilding(this.state,e);if(!connected)return null;
   this.changed();return {entity:e,connected};
  }
- toggle(id:string){const e=this.get(id);if(!e||e.kind==="pipeline"||!isOilBuilding(e.kind))return null;
+ toggle(id:string){const e=this.get(id);if(!e||!isBuilding(e)||!isOilBuilding(e.kind))return null;
   const running=toggleBuilding(e);this.changed();return running;
  }
  drain(id:string){const e=this.get(id);if(e?.kind!=="storage")return null;

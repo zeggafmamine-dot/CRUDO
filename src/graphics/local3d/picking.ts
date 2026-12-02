@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import {snap,type Entity,type Point} from "../../construction/sandbox.ts";
+import {isBuilding,snap,type Entity,type Point} from "../../construction/sandbox.ts";
 import {snapToNetwork} from "../../construction/pipes.ts";
 import {hitBuilding} from "../../construction/operations.ts";
 import type {createTerrain} from "./terrain.ts";
@@ -30,7 +30,7 @@ export class SandboxPicking {
   const b=hitBuilding(entities,p);if(b)return {...b.at};
   const hits=precise?this.hits():[];
   for(const hit of hits){
-   const id=this.id(hit.object),e=entities.find(e=>e.id===id);if(e&&e.kind!=="pipeline")return {...e.at};
+   const id=this.id(hit.object),e=entities.find(e=>e.id===id);if(e&&isBuilding(e))return {...e.at};
    if(e?.kind==="pipeline"){const q=snapToNetwork([e],{x:hit.point.x,z:hit.point.z},3);if(q)return q;}
   }
   return snapToNetwork(entities,p)??snap(p);

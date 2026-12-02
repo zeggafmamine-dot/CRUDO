@@ -6,6 +6,7 @@ import {well} from "./models/wells.ts";
 import {storage} from "./models/storage.ts";
 import {cityBuilding} from "./models/city.ts";
 import {pipe} from "./models/pipelines.ts";
+import {roadModel} from "./models/roads.ts";
 import {batch,ModelResources} from "./models/resources.ts";
 import {addSignal} from "./models/signals.ts";
 export {disposeObject} from "./models/resources.ts";
@@ -13,6 +14,7 @@ export {setSignal} from "./models/signals.ts";
 export function model(entity:Entity,buildings:Building[]=[]):THREE.Group{
  const root=new THREE.Group();
  if(entity.kind==="pipeline")pipe(root,entity,buildings);
+ else if(entity.kind==="road")roadModel(root,entity);
  else{
   const {x,z}=entity.at,level=buildingLevel(entity.kind,entity.level),s=buildingSpec(entity.kind,level),f=buildingFootprint(entity.at,entity.kind,level);
   if(entity.kind==="well")well(root,level,s);else if(entity.kind==="storage")storage(root,level,s);else cityBuilding(root,entity.kind);
@@ -37,6 +39,7 @@ export class ModelLibrary {
   let root:THREE.Group;
   if(entity.kind==="pipeline"){
    root=new THREE.Group();pipe(root,entity,buildings,this.resources);
+  }else if(entity.kind==="road"){root=new THREE.Group();roadModel(root,entity);
   }else{
    const level=buildingLevel(entity.kind,entity.level),s=buildingSpec(entity.kind,level),key=entity.kind+":"+level;
    let template=this.templates.get(key);
