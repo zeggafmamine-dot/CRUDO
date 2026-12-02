@@ -153,7 +153,7 @@ export class IndustrialSandbox {
  private remove(id:string){const removed=this.simulation.remove(id);if(removed){this.removeMesh(id);if(removed.kind==="road")this.rebuildRoadNetwork();this.syncReadings();}}
  setUrbanAnimation(enabled:boolean){this.urban.setEnabled(enabled);this.dirty=true;this.canvas.dataset.urbanAnimation=String(enabled);}
  private report(message:string){const entities=this.entities;if(this.urban.update(entities)){const c=this.urban.counts;
-  this.canvas.dataset.population=String(c.population);this.canvas.dataset.pedestrians=String(c.pedestrians);this.canvas.dataset.cars=String(c.cars);this.canvas.dataset.chimneys=String(c.chimneys);this.dirty=true;
+  this.canvas.dataset.population=String(c.population);this.canvas.dataset.pedestrians=String(c.pedestrians);this.canvas.dataset.cars=String(c.cars);this.canvas.dataset.chimneys=String(c.chimneys);const label=this.canvas.parentElement?.querySelector<HTMLElement>("#sandboxActivity")??document.getElementById("sandboxActivity");if(label)label.textContent="Población estimada: "+c.population.toLocaleString("es-ES")+" · Peatones: "+c.pedestrians+" · Coches: "+c.cars;this.dirty=true;
  }this.changed(entities,message);}
  private place(p:Point){
   if(this.tool==="navigate"||this.tool==="operate")return;

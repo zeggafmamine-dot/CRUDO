@@ -21,3 +21,11 @@ test("every new factory has an exhaust source which disappears when removed",()=
  assert.equal(plan.smoke.length,6);assert.ok(FACTORY_KINDS.every(k=>FACTORY_CHIMNEYS[k].length>0));
  assert.equal(planUrbanActivity([]).smoke.length,0);
 });
+
+test("a capped crowd is spread along the entire street, not concentrated at an endpoint",()=>{
+ const long={...dirt,from:{x:-1500,z:0},to:{x:1500,z:0}};
+ const homes=Array.from({length:400},(_,i)=>({id:"tower"+i,kind:"tower12",at:{x:-1400+i*7,z:20}}));
+ const activity=planUrbanActivity([long,...homes]);assert.equal(activity.pedestrians.length,MAX_PEDESTRIANS);
+ const points=activity.pedestrians.map(a=>travellerPosition(a,0,false).x);
+ assert.ok(Math.min(...points)<-1400&&Math.max(...points)>1400);assert.ok(points.filter(x=>Math.abs(x)<300).length>100);assert.equal(activity.cars.length,0);
+});

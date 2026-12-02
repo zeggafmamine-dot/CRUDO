@@ -1,4 +1,5 @@
 import * as THREE from "three/webgpu";
+import {realMap} from "../../../construction/real-map.js";
 import {box,mat} from "./primitives.ts";
 export const glass="#416777",trim="#ddd0b6",asphalt="#555b5d",brick="#a86248";
 export function plot(g:THREE.Group,w:number,d:number,c="#8a9270"){box(g,w,.24,d,0,.12,0,c);}
@@ -24,6 +25,7 @@ export function house(g:THREE.Group,w:number,d:number,floors:number,x:number,z:n
  gable(g,w+.45,d+.45,h,rise,x,z,roof);box(g,.75,2,.75,x+w*.25,h+rise*.6,z-d*.22,brick);
 }
 export function truck(g:THREE.Group,x:number,z:number,c="#bdb7aa"){
+ if(realMap.id==="newyork")return;
  box(g,2.6,1.6,5.5,x,1.35,z,c);box(g,2.6,1.9,1.9,x,1.45,z+3.1,"#e5d6b7");box(g,2.1,.75,.1,x,1.95,z+4.08,glass);
  for(const xx of [x-1.22,x+1.22])for(const zz of [z-1.9,z+2.7])box(g,.45,.8,.85,xx,.48,zz,"#25292b");
 }

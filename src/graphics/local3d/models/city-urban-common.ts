@@ -1,4 +1,5 @@
 import type * as THREE from "three/webgpu";
+import {realMap} from "../../../construction/real-map.js";
 import {box,cylinder,beam,v} from "./primitives.ts";
 import {glass,trim} from "./city-common.ts";
 export const stone="#d4c6ab",slate="#59646a",cream="#e2d6be",dark="#343b3e",red="#a34e43",green="#788f70",metal="#9ca9aa";
@@ -11,10 +12,12 @@ export function storefront(g:THREE.Group,w:number,x:number,z:number,c:string){
  for(let i=0;i<5;i++)box(g,(w-1)/5,.18,1.4,x+(i-2)*(w-1)/5,2.8,z+.65,i%2?cream:c);
 }
 export function car(g:THREE.Group,x:number,z:number,c:string,length=4.5){
+ if(realMap.id==="newyork")return;
  box(g,1.9,1.05,length,x,.92,z,c);box(g,1.65,.8,length*.52,x,1.75,z,glass);box(g,1.7,.16,length*.48,x,2.18,z,c);
  for(const xx of [x-.94,x+.94])for(const zz of [z-length*.32,z+length*.32])box(g,.32,.6,.65,xx,.58,zz,dark);
 }
 export function bus(g:THREE.Group,x:number,z:number,c:string,length=10){
+ if(realMap.id==="newyork")return;
  box(g,2.6,2.65,length,x,1.88,z,c);box(g,2.65,.3,length,x,3.3,z,cream);
  for(const side of [-1,1])for(let i=0;i<Math.floor(length/1.6);i++)box(g,.09,1,1.25,x+side*1.31,2.4,z-length/2+1+i*1.6,glass);
  box(g,2.2,1.1,.12,x,2.4,z+length/2+.03,glass);
