@@ -2,7 +2,8 @@ import {test,expect,type Page} from "@playwright/test";
 const ring=[[-125,25],[-125,50],[-65,50],[-65,25],[-125,25]];
 function snapshot(year:number,count:number){
  const polity={type:"Feature",properties:{OBJECTID:1,Year:year,Type:"POLITY",Name:"United States"},geometry:{type:"Polygon",coordinates:[ring]}};
- return {type:"FeatureCollection",features:[polity,...Array.from({length:count-1},(_,i)=>({...polity,properties:{OBJECTID:i+2,Year:year,Type:"OTHER",Name:"fixture"}}))]};
+ const mexico={...polity,properties:{OBJECTID:2,Year:year,Type:"POLITY",Name:"Mexico"},geometry:{type:"Polygon",coordinates:[[[-110,20],[-110,30],[-97,30],[-97,20],[-110,20]]]}};
+ return {type:"FeatureCollection",features:[polity,mexico,...Array.from({length:count-2},(_,i)=>({...polity,properties:{OBJECTID:i+3,Year:year,Type:"OTHER",Name:"fixture"}}))]};
 }
 async function mockSources(page:Page){
  await page.route("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json",r=>r.fulfill({json:{type:"Topology",objects:{land:{type:"GeometryCollection",geometries:[{type:"Polygon",arcs:[[0]]}]}},arcs:[ring]}}));
@@ -14,6 +15,7 @@ async function mockSources(page:Page){
    return counts[year]?r.fulfill({json:snapshot(year,counts[year])}):r.fulfill({status:404});
  });
 }
+async function chooseHeadquarters(page:Page,city="Pittsburgh"){await expect(page.locator("#hqSelection")).toBeVisible();await page.locator("#hqCityList button").filter({hasText:city}).click();await expect(page.locator("#hqSelection")).toBeHidden();await expect(page.locator("#headquartersStatus")).toHaveText("Tu sede: "+city);}
 test("GPU fallback, eight scenarios, historical panel, clock and save",async({page})=>{
  await mockSources(page);
  await page.goto("/?gpu=webgl");
@@ -23,6 +25,7 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  await expect(page.locator("#introTitle")).toContainText("Los pioneros");
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.getByRole("button",{name:"Comenzar la partida"}).click();
+ await expect(page.locator("#hqCityList button")).toHaveCount(1);await expect(page.locator("#hqCityList")).not.toContainText("Monterrey");await chooseHeadquarters(page);
  await expect(page.locator("#status")).toContainText("WebGL 2");
  await expect(page.locator("#year")).toHaveText("01/01/1866");
  await expect(page.locator("#mapCities .industrial-city:visible")).toHaveCount(1);
@@ -41,11 +44,11 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  await page.locator("#openMenu").click();await page.locator("#saveGame").click();
  await expect(page.locator("#menuNotice")).toContainText("guardada");
  await page.reload();await expect(page.locator("#loadGame")).toBeVisible();
- await page.locator("#loadGame").click();await expect(page.locator("#year")).toHaveText(date!);
+ await page.locator("#loadGame").click();await expect(page.locator("#year")).toHaveText(date!);await expect(page.locator("#headquartersStatus")).toHaveText("Tu sede: Pittsburgh");await expect(page.locator("#hqSelection")).toBeHidden();
  await page.locator("#openMenu").click();await page.locator("#newGame").click();
  page.once("dialog",d=>d.accept());await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1900"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
- await page.locator("#beginScenario").click();await expect(page.locator("#year")).toHaveText("01/01/1900");
+ await page.locator("#beginScenario").click();await expect(page.locator("#hqCityList button")).toHaveCount(2);await chooseHeadquarters(page,"Monterrey");await expect(page.locator("#year")).toHaveText("01/01/1900");await expect(page.locator("#mapCities .is-headquarters:visible")).toContainText("Monterrey");
 });
 
 test("automatic fallback with no WebGPU adapter",async({page})=>{
@@ -54,13 +57,13 @@ test("automatic fallback with no WebGPU adapter",async({page})=>{
  await page.goto("/");
  await page.locator("#newGame").click();await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
- await page.locator("#beginScenario").click();await expect(page.locator("#status")).toContainText("WebGL 2");
+ await page.locator("#beginScenario").click();await chooseHeadquarters(page);await expect(page.locator("#status")).toContainText("WebGL 2");
 });
 test("default GPU backend initializes",async({page})=>{
  await mockSources(page);await page.goto("/");
  await page.locator("#newGame").click();await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
- await page.locator("#beginScenario").click();
+ await page.locator("#beginScenario").click();await chooseHeadquarters(page);
  await expect(page.locator("#status")).toHaveText(/Motor (WebGPU|WebGL 2) · listo/);
  console.log("CRUDO_DEFAULT_BACKEND="+await page.locator("#status").textContent());
  await page.screenshot({path:"test-results/world-default.png"});
@@ -71,7 +74,7 @@ test("development date selector jumps forward and backward without advancing the
  await mockSources(page);await page.goto("/?gpu=webgl");
  await page.locator("#newGame").click();await page.locator("#scenarioGrid .scenario-card").filter({hasText:"1866"}).click();
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
- await page.locator("#beginScenario").click();
+ await page.locator("#beginScenario").click();await chooseHeadquarters(page);
  const open=page.locator("#devDateOpen"),dialog=page.locator("#devDateDialog"),input=page.locator("#devDateInput");
  await open.click();await expect(dialog).toBeVisible();await expect(input).toHaveValue("1866-01-01");
  await expect(input).toHaveAttribute("min","1866-01-01");await expect(input).toHaveAttribute("max","2024-12-31");
