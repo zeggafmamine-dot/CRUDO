@@ -23,3 +23,16 @@ test("junction at pipe interior, overlapping lines, building obstacle and upgrad
 });
 
 test("shallow crossings need a longer bridge and buildings shorten the visible path",()=>{const a=pipe("a",p(-100,0),p(100,0));assert.ok(bridgeWidth(p(-50,-5),p(50,5),a)>20);assert.equal(bridgeWidth(p(0,-50),p(0,50),a),4);const b={id:"w",kind:"well",at:a.from,level:10};assert.ok(pipeBounds(a,[b]).start>.1);});
+
+test("pipeline plan joins or bridges without mutating the existing network",async()=>{
+ const {planPipeline}=await import("../src/construction/pipeline-plan.ts");
+ const from=p(0,-40),to=p(0,40),old=pipe("old",p(-40,0),p(40,0));
+ const plan=intersections(from,to,[old]);
+ const before=JSON.stringify(old);
+ const joined=await planPipeline("new",from,to,1,[old],plan,()=>[],async()=>"join");
+ assert.equal(joined.status,"ready");assert.equal(joined.pipe.junctions.length,1);assert.equal(joined.updates.get("old").junctions.length,1);
+ const bridged=await planPipeline("new",from,to,1,[old],plan,()=>[],async(_c,allowed)=>{assert.equal(allowed,true);return "bridge";});
+ assert.equal(bridged.status,"ready");assert.equal(bridged.pipe.bridges.length,1);assert.equal(bridged.updates.size,0);
+ const cancelled=await planPipeline("new",from,to,1,[old],plan,()=>[],async()=>"cancel");
+ assert.equal(cancelled.status,"cancelled");assert.equal(JSON.stringify(old),before);
+});

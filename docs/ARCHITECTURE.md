@@ -22,3 +22,7 @@ Ejecución exitosa https://github.com/zeggafmamine-dot/CRUDO/actions/runs/467178
 - saves/repository is platform-neutral; saves/local is the browser storage adapter. database/supabase provides optional publishable-key CloudSaves adapter; UI uses local storage today. SQL draft includes owned save/profile rows and versioned read-only country/field catalogs. Companies/installations/transactions/progression are serialized in save JSONB, not independent mutable cloud entities.
 - GPU fill batches preserve overlap precedence via depth; oil outlines remain black and wide in screen space. Label ordering cached by historical snapshot. Geospatial rings are grouped by containment; test coverage includes holes and territory ownership. 
 - See docs/VALIDATION.md for latest CI and live-source results. The actual dependency lockfile is committed, with npm ci verified. RLS tested in disposable PostgreSQL 16, not hosted Supabase. 
+
+## Modularization phase 1 — 3D laboratory
+- `graphics/local3d/camera.ts` owns orbit controls, smooth zoom, camera bounds and views; `scene.ts` owns rendering and input coordination. Fixed terrain resolution is unchanged.
+- `construction/pipeline-plan.ts` prepares join/bridge choices as a transaction without mutating existing pipes. The scene commits the plan only on success and retains UI reporting and mesh updates. Regression tests cover join, bridge and cancellation.

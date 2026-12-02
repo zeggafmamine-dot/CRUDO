@@ -1,19 +1,19 @@
 import * as THREE from "three/webgpu";
 import {loadRealMap,realMap,SANDBOX_MAPS,type SandboxMapId} from "../../construction/real-map.js";
-import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {SandboxCamera} from "./camera.ts";
 import {GRID,HALF,snap,inside,canPlace,canPipe,endpoint,counts,buildingFootprint,type Point,type Building,type Pipe,type Entity,type Tool} from "../../construction/sandbox.ts";
-import {addJunction,bridgeFor,bridgeWidth,equalPoint,intersections,pipeBlocked,pipeBounds,snapToNetwork,upgradeAllowed,type Crossing} from "../../construction/pipes.ts";
+import {equalPoint,intersections,pipeBlocked,snapToNetwork,upgradeAllowed,type Crossing} from "../../construction/pipes.ts";
 import {buildingSpec,normalizeLevel} from "../../construction/buildings.ts";
 import {DAYS_PER_SECOND,pipeSpec,simulate,type Reading} from "../../construction/flow.ts";
 import {model,disposeObject,setSignal} from "./models.ts";
 import {createTerrain} from "./terrain.ts";
 import {heightAt,routePoints} from "../../construction/terrain.ts";
-import {MIN_DISTANCE,MAX_DISTANCE,wheelGoal,zoomStep} from "./zoom.ts";
+import {planPipeline} from "../../construction/pipeline-plan.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
- private camera=new THREE.PerspectiveCamera(48,1,.3,9000);
- private controls:OrbitControls;
+ private view:SandboxCamera;
+ private get camera(){return this.view.camera;}
  private ray=new THREE.Raycaster();
  private terrain=createTerrain(()=>{this.dirty=true;});
  private objects=new THREE.Group();
@@ -28,26 +28,19 @@ export class IndustrialSandbox {
  private first:Point|null=null;
  private frame=0;private observer:ResizeObserver;private down:{x:number;y:number}|null=null;private disposed=false;
  private serial=0;private dirty=true;
- private zoomGoal:number|null=null;private lastFrame=0;
- private offset=new THREE.Vector3();
  readonly backend:string;
  private constructor(private canvas:HTMLCanvasElement,renderer:THREE.WebGPURenderer,entities:Entity[],private changed:(entities:Entity[],message:string)=>void,private inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void,private crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">){
   this.renderer=renderer;this.entities=entities.slice();this.serial=entities.length;
   this.backend=(renderer as unknown as {backend:{isWebGPUBackend?:boolean}}).backend.isWebGPUBackend?"WebGPU":"WebGL 2";
   this.scene.background=new THREE.Color("#93a9b5");this.scene.fog=new THREE.Fog("#93a9b5",3250,7500);
-  this.camera.position.set(150,160,180);
-  this.controls=new OrbitControls(this.camera,canvas);this.controls.target.set(0,0,0);this.controls.enableDamping=true;this.controls.dampingFactor=.15;
-  this.controls.minDistance=MIN_DISTANCE;this.controls.maxDistance=MAX_DISTANCE;this.controls.zoomSpeed=.45;this.controls.maxPolarAngle=Math.PI*.48;
-  if(realMap.id==="santapaula")this.camera.position.set(350,Math.max(500,heightAt(350,420)+180),420);
-  this.controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
-  this.controls.addEventListener("change",this.onCameraChange);
+  this.view=new SandboxCamera(canvas,()=>{this.dirty=true;});
   canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.scene.add(new THREE.HemisphereLight("#e3edff","#727056",1.3));
   const sun=new THREE.DirectionalLight("#fff1d2",2.3);sun.position.set(-180,130,100);this.scene.add(sun);
   this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;
   this.scene.add(this.objects,this.marker);for(const e of entities)this.addMesh(e);
-  this.controls.update();
+  this.view.initialize();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
   canvas.title=realMap.height?realMap.attribution:SANDBOX_MAPS[realMap.id].title+" · Terreno sintético de respaldo: datos reales no disponibles";
@@ -60,37 +53,21 @@ export class IndustrialSandbox {
   try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities,changed,inspected,crossing);}
   catch(e){renderer.dispose();throw e;}
  }
- private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
- private onCameraChange=()=>{this.dirty=true;};
+ private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.view.resize(w,h);this.renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
  private onWheel=(event:WheelEvent)=>{
   event.preventDefault();event.stopImmediatePropagation();
-  this.zoomGoal=wheelGoal(this.zoomGoal??this.camera.position.distanceTo(this.controls.target),event.deltaY,event.deltaMode,this.canvas.clientHeight||1);
+  this.view.wheel(event.deltaY,event.deltaMode,this.canvas.clientHeight||1);
   this.marker.visible=false;this.clearLine();this.dirty=true;
  };
  private loop=(now:number)=>{
   if(this.disposed)return;
-  const dt=this.lastFrame?now-this.lastFrame:16.67;this.lastFrame=now;
   if(!this.lastFlow)this.lastFlow=now;
   if(now-this.lastFlow>=500){const seconds=Math.min(1,(now-this.lastFlow)/1000);this.lastFlow=now;if(!document.hidden&&!this.pendingCrossing){const days=seconds*DAYS_PER_SECOND*this.speed;this.day+=days;this.refreshFlow(days);this.canvas.dataset.simDay=this.day.toFixed(2);}}
-  const moved=this.controls.update();
-  const target=this.controls.target,x=Math.max(-HALF,Math.min(HALF,target.x)),z=Math.max(-HALF,Math.min(HALF,target.z));
-  const clamped=x!==target.x||z!==target.z;
-  this.camera.position.x+=x-target.x;this.camera.position.z+=z-target.z;target.x=x;target.z=z;
-  if(this.zoomGoal!==null){
-   this.offset.copy(this.camera.position).sub(target);
-   const distance=this.offset.length();
-   if(distance>0){
-    const next=zoomStep(distance,this.zoomGoal,dt);
-    this.camera.position.copy(target).addScaledVector(this.offset,next/distance);
-    this.dirty=true;
-    if(next===this.zoomGoal)this.zoomGoal=null;
-   }else this.zoomGoal=null;
-  }
-  if(moved||clamped||this.dirty){
+  if(this.view.step(now)||this.dirty){
    this.camera.updateMatrixWorld(true);
    this.renderer.render(this.scene,this.camera);this.dirty=false;
    // Read-only diagnostic for browser regression tests and development.
-   this.canvas.dataset.cameraDistance=this.camera.position.distanceTo(target).toFixed(3);
+   this.canvas.dataset.cameraDistance=this.view.distance.toFixed(3);
   }
   this.frame=requestAnimationFrame(this.loop);
  };
@@ -100,9 +77,9 @@ export class IndustrialSandbox {
   if(exact){const mesh=this.terrain.refine(v.x,v.z);if(mesh){mesh.updateMatrixWorld(true);const precise=this.ray.intersectObject(mesh,false)[0];if(precise)v=precise.point;if(!this.terrain.tiles.includes(mesh))mesh.geometry.dispose();}}
   return {x:v.x,z:v.z};
  }
- private onDown=(e:PointerEvent)=>{this.zoomGoal=null;this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
+ private onDown=(e:PointerEvent)=>{this.view.cancelZoom();this.down=e.button===0?{x:e.clientX,y:e.clientY}:null;};
  private onUp=(e:PointerEvent)=>{const d=this.down;this.down=null;if(this.pendingCrossing||e.button!==0||!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;if(this.tool==="operate"||this.tool==="navigate"){this.inspectAt(e);return;}const p=this.point(e,true);if(p){if(this.tool==="pipeline")void this.placePipe(this.networkPoint(p,true));else if((this.tool==="well"||this.tool==="storage")&&this.hitBuilding(p)){this.setTool("operate");this.inspectAt(e);}else this.place(p);}this.dirty=true;};
- private onMove=(e:PointerEvent)=>{if(e.buttons||this.zoomGoal!==null){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase"||this.tool==="operate")return;this.dirty=true;const p=this.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?this.networkPoint(p):snap(p);if(this.tool==="pipeline"){this.marker.scale.set(4,1,4);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);}else{const s=buildingSpec(this.tool,this.level);this.marker.scale.set(s.width,1,s.depth);this.marker.position.set(q.x,buildingFootprint(q,this.tool,this.level).max+.24,q.z);}this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||(canPipe(this.entities,this.first,q)&&!pipeBlocked(this.entities,this.first,q)&&!intersections(this.first,q,this.pipes()).overlap)):canPlace(this.entities,this.tool,q,this.level);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
+ private onMove=(e:PointerEvent)=>{if(e.buttons||this.view.zooming){if(this.marker.visible||this.line){this.marker.visible=false;this.clearLine();this.dirty=true;}return;}if(this.tool==="navigate"||this.tool==="erase"||this.tool==="operate")return;this.dirty=true;const p=this.point(e);if(!p||!inside(p)){this.marker.visible=false;this.clearLine();return;}const q=this.tool==="pipeline"?this.networkPoint(p):snap(p);if(this.tool==="pipeline"){this.marker.scale.set(4,1,4);this.marker.position.set(q.x,heightAt(q.x,q.z)+.24,q.z);}else{const s=buildingSpec(this.tool,this.level);this.marker.scale.set(s.width,1,s.depth);this.marker.position.set(q.x,buildingFootprint(q,this.tool,this.level).max+.24,q.z);}this.marker.visible=true;const good=this.tool==="pipeline"?(!this.first||(canPipe(this.entities,this.first,q)&&!pipeBlocked(this.entities,this.first,q)&&!intersections(this.first,q,this.pipes()).overlap)):canPlace(this.entities,this.tool,q,this.level);this.marker.material.color.set(good?"#e4b75b":"#d65b47");this.clearLine();if(this.tool==="pipeline"&&this.first){this.line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(routePoints(this.first,q).map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.LineBasicMaterial({color:good?"#f1cb75":"#d65b47"}));this.scene.add(this.line);}};
  private onLeave=()=>{this.dirty=true;this.marker.visible=false;this.clearLine();};
  private clearLine(){if(this.line){this.scene.remove(this.line);disposeObject(this.line);this.line=null;}}
  setTool(tool:Tool){this.dirty=true;this.tool=tool;if(tool!=="operate"){this.selectedId=null;this.inspected(null,null);}this.first=null;this.clearLine();this.marker.visible=false;this.report(tool==="pipeline"?"Tubería: selecciona el origen.":tool==="erase"?"Haz clic sobre una instalación para eliminarla.":tool==="navigate"?"Arrastra para desplazarte; botón derecho para girar.":tool==="operate"?"Selecciona un pozo, almacén o tubería para gestionarlo.":"Haz clic en el terreno para construir.");}
@@ -154,28 +131,11 @@ export class IndustrialSandbox {
   const plan=intersections(from,q,this.pipes());if(plan.overlap){this.report("No se permite superponer tuberías en el mismo recorrido.");return;}
   this.pendingCrossing=true;
   const prior=this.pipes().map(p=>({...p,junctions:[...(p.junctions??[])],bridges:[...(p.bridges??[])]}));
-  const updates=new Map<string,Pipe>();let next:Pipe={id:this.nextId(),kind:"pipeline",from,to:q,level,junctions:[],bridges:[]};
-  const length=Math.hypot(q.x-from.x,q.z-from.z);
   try{
-   for(const c of plan.hits){
-    const old=updates.get(c.pipeId)??prior.find(p=>p.id===c.pipeId)!;
-    const atEnd=c.t<1e-6||c.t>1-1e-6;
-    if(atEnd&&c.raised){this.report("No puedes conectar en una sección elevada. Elige un tramo a ras de suelo.");return;}
-    const width=bridgeWidth(from,q,old),bounds=pipeBounds(next,this.buildings());
-    const allowBridge=!atEnd&&Math.min(c.t-bounds.start,bounds.end-c.t)*length>width+.1;
-    const decision=atEnd?"join":await this.crossing(c,allowBridge);
-    if(this.disposed||decision==="cancel")return;
-    if(decision==="join"){
-     if(c.raised){this.report("No se puede unir a un tramo elevado; elige un puente.");return;}
-     if(next.bridges?.some(b=>Math.hypot(b.at.x-c.at.x,b.at.z-c.at.z)<=b.halfWidth)){this.report("Cruces demasiado próximos para combinar puente y unión.");return;}
-     next=addJunction(next,c.at);updates.set(old.id,addJunction(old,c.at));
-    }else{
-     if(!allowBridge){this.report("No hay espacio para elevar la tubería. Alarga el tramo.");return;}
-     const bridge=bridgeFor(old,c.at,width);
-     if((next.junctions??[]).some(p=>Math.hypot(p.x-c.at.x,p.z-c.at.z)<=bridge.halfWidth)){this.report("Cruces demasiado próximos para combinar puente y unión.");return;}
-     next.bridges!.push(bridge);
-    }
-   }
+   const result=await planPipeline(this.nextId(),from,q,level,prior,plan,()=>this.buildings(),this.crossing,()=>this.disposed);
+   if(result.status==="invalid"){this.report(result.message);return;}
+   if(result.status==="cancelled")return;
+   const {pipe:next,updates}=result;
    if(this.disposed||this.tool!=="pipeline")return;
    this.entities=this.entities.map(e=>updates.get(e.id)??e);for(const p of updates.values())this.rebuild(p);
    this.entities.push(next);this.addMesh(next);this.lastPipeUndo={id:next.id,previous:prior};
@@ -208,7 +168,7 @@ export class IndustrialSandbox {
  }
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.meshes.has(id));return id;}
  undo(){if(this.pendingCrossing)return;this.dirty=true;const last=this.entities.at(-1);if(last){const snapshot=this.lastPipeUndo?.id===last.id?this.lastPipeUndo.previous:null;this.remove(last.id);if(snapshot){for(const p of snapshot){const current=this.entities.find(e=>e.id===p.id);if(current?.kind==="pipeline"){current.junctions=p.junctions;current.bridges=p.bridges;this.rebuild(current);}}this.lastPipeUndo=null;this.refreshFlow(0);}this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
- overview(){this.zoomGoal=null;this.dirty=true;this.camera.position.set(2175,2850,2400);this.controls.target.set(0,0,0);this.controls.update();}
- resetCamera(){this.zoomGoal=null;this.dirty=true;if(realMap.id==="santapaula")this.camera.position.set(350,Math.max(500,heightAt(350,420)+180),420);else this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();}
- dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.controls.removeEventListener("change",this.onCameraChange);this.controls.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
+ overview(){this.dirty=true;this.view.overview();}
+ resetCamera(){this.dirty=true;this.view.reset();}
+ dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();disposeObject(this.scene);this.renderer.dispose();}
 }
