@@ -30,7 +30,7 @@ export class FlowSolver {
  solve(entities:Entity[],days:number):Map<string,Reading>{
  days=Math.max(0,Number.isFinite(days)?days:0);
  const dt=days||1/192;
- const buildings=entities.filter((e):e is Building=>e.kind!=="pipeline");
+ const buildings=entities.filter((e):e is Building=>e.kind!=="pipeline"&&e.kind!=="road");
  const wells=buildings.filter(e=>e.kind==="well"),tanks=buildings.filter(e=>e.kind==="storage");
  const pipes=entities.filter(e=>e.kind==="pipeline");
  if(!this.network||!this.network.matches(pipes)){this.network=new FlowNetwork(pipes);this.builds++;}

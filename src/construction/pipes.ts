@@ -42,8 +42,8 @@ export function intersections(from:Point,to:Point,pipes:Pipe[]){
  }
  return {overlap,hits:hits.sort((a,b)=>a.t-b.t)};
 }
-export function intersectsBuilding(from:Point,to:Point,b:Building,level=b.level){
- const s=buildingSpec(b.kind,level),minX=b.at.x-s.width/2,maxX=b.at.x+s.width/2,minZ=b.at.z-s.depth/2,maxZ=b.at.z+s.depth/2;
+export function intersectsBuilding(from:Point,to:Point,b:Building,level=b.level,clearance=0){
+ const s=buildingSpec(b.kind,level),minX=b.at.x-s.width/2-clearance,maxX=b.at.x+s.width/2+clearance,minZ=b.at.z-s.depth/2-clearance,maxZ=b.at.z+s.depth/2+clearance;
  let lo=0,hi=1;
  for(const [a,d,min,max] of [[from.x,to.x-from.x,minX,maxX],[from.z,to.z-from.z,minZ,maxZ]]){
   if(Math.abs(d)<E){if(a<=min||a>=max)return false;continue;}
@@ -52,7 +52,7 @@ export function intersectsBuilding(from:Point,to:Point,b:Building,level=b.level)
  return hi-lo>E;
 }
 export function pipeBlocked(entities:Entity[],from:Point,to:Point){
- return entities.some(e=>e.kind!=="pipeline"&&(!isOilBuilding(e.kind)||(!equalPoint(from,e.at)&&!equalPoint(to,e.at)))&&intersectsBuilding(from,to,e));
+ return entities.some(e=>e.kind!=="pipeline"&&e.kind!=="road"&&(!isOilBuilding(e.kind)||(!equalPoint(from,e.at)&&!equalPoint(to,e.at)))&&intersectsBuilding(from,to,e));
 }
 export function upgradeAllowed(entities:Entity[],b:Building,level:number){
  return !entities.some(e=>e.kind==="pipeline"&&!equalPoint(e.from,b.at)&&!equalPoint(e.to,b.at)&&intersectsBuilding(e.from,e.to,b,level));

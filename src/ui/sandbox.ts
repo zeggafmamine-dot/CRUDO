@@ -3,6 +3,7 @@ import {BUILDINGS,buildingSpec,CITY_BUILDINGS,CITY_KINDS,isCityKind,type OilBuil
 import {PIPE_LEVELS,pipeSpec,wellRate,storageCapacity,type Reading} from "../construction/flow.ts";
 import type {Crossing} from "../construction/pipes.ts";
 import {counts,type Entity,type Tool} from "../construction/sandbox.ts";
+import {ROAD_SPECS,roadLength} from "../construction/roads.ts";
 import {SANDBOX_MAPS,type SandboxMapId} from "../construction/real-map.js";
 import type {IndustrialSandbox} from "../graphics/local3d/scene.ts";
 export function mountSandbox(onExit:()=>void){
@@ -42,6 +43,7 @@ export function mountSandbox(onExit:()=>void){
   inspector.hidden=!entity;if(!entity)return;
   if(activeTool!=="operate"&&activeTool!=="navigate"){activeTool="operate";for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.buildTool==="operate"));levelPanel.hidden=true;pipePanel.hidden=true;}
   cityButton.setAttribute("aria-pressed","false");
+  if(entity.kind==="road"){const s=ROAD_SPECS[entity.roadType];inspectTitle.textContent=s.name;inspectState.removeAttribute("data-signal");inspectState.textContent="Vía terrestre · sin tráfico";inspectStats.textContent=s.width+" m de ancho · "+Math.round(roadLength(entity))+" m de longitud";upgrade.hidden=true;drain.hidden=true;toggle.hidden=true;changePipe.hidden=true;return;}
   if(isCityKind(entity.kind)){const s=buildingSpec(entity.kind);inspectTitle.textContent=s.name;inspectState.removeAttribute("data-signal");inspectState.textContent="Edificio · modelo inicial";inspectStats.textContent=s.width+" × "+s.depth+" m · "+s.description;upgrade.hidden=true;drain.hidden=true;toggle.hidden=true;changePipe.hidden=true;return;}
   if(!r){inspector.hidden=true;return;}
   upgrade.hidden=entity.kind==="pipeline";upgrade.disabled=!canUpgrade;upgrade.textContent=(entity.level??1)>=10?"Nivel máximo":canUpgrade?"Mejorar al nivel "+((entity.level??1)+1):"Sin espacio para mejorar";drain.hidden=entity.kind!=="storage";
@@ -66,7 +68,7 @@ export function mountSandbox(onExit:()=>void){
  return async function enter(mapId:SandboxMapId){
   controller?.abort();const abort=new AbortController();controller=abort;
   const id=++generation;screen.hidden=false;status.textContent="Preparando relieve y motor gráfico…";el("sandboxBackend").textContent="";el("sandboxMapTitle").textContent=SANDBOX_MAPS[mapId].title+" · 3.072 × 3.072 m";
-  const summary=(list:Entity[])=>{const n=counts(list),city=list.filter(e=>isCityKind(e.kind)).length;return n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías"+(city?" · "+city+" edificios":"");};
+  const summary=(list:Entity[])=>{const n=counts(list),city=list.filter(e=>isCityKind(e.kind)).length,roads=list.filter(e=>e.kind==="road").length;return n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías"+(city?" · "+city+" edificios":"")+(roads?" · "+roads+" vías":"");};
   el("sandboxCounts").textContent=summary(entities[mapId]);el("sandboxExit").focus();
   for(const b of buttons)b.disabled=true;levelSelect.disabled=true;citySelect.disabled=true;cityButton.disabled=true;
   const canvas=document.createElement("canvas");canvas.id="sandboxCanvas";canvas.dataset.map=mapId;canvas.setAttribute("aria-label","Terreno industrial 3D");canvasHost.replaceChildren(canvas);
