@@ -26,3 +26,24 @@ test("twenty building levels have distinct names and growing footprints",()=>{
  for(const kind of ["well","storage"]){const list=BUILDINGS[kind];assert.equal(list.length,10);assert.equal(new Set(list.map(s=>s.name)).size,10);for(let i=1;i<10;i++){assert.ok(list[i].width*list[i].depth>list[i-1].width*list[i-1].depth);}assert.equal(buildingSpec(kind,0),list[0]);assert.equal(buildingSpec(kind,100),list[9]);}
  const e=[{id:"large",kind:"storage",level:10,at:{x:0,z:0}}];assert.equal(canPlace(e,"well",{x:24,z:0},1),false);assert.equal(canPlace([],"storage",{x:1520,z:0},10),false);assert.deepEqual(endpoint(e,{x:30,z:10}),{x:0,z:0});
 });
+
+import {hitBuilding,createBuilding,canUpgradeBuilding,upgradeBuilding,toggleBuilding,drainStorage,normalizePipeLevel} from "../src/construction/operations.ts";
+test("building actions work without a renderer and preserve connections",()=>{
+ const entities=[];let serial=0;const nextId=()=>"test-"+(++serial);
+ const well=createBuilding(entities,"well",{x:1,z:1},1,nextId);
+ assert.ok(well);assert.deepEqual(well.at,{x:0,z:0});entities.push(well);
+ assert.equal(createBuilding(entities,"storage",{x:0,z:0},1,nextId),null);
+ assert.equal(serial,1);assert.equal(hitBuilding(entities,{x:4.4,z:0}),well);
+ const pipe={id:"p",kind:"pipeline",from:well.at,to:{x:40,z:0},level:1};entities.push(pipe);
+ assert.equal(canUpgradeBuilding(entities,well),true);
+ assert.deepEqual(upgradeBuilding(entities,well),[pipe]);assert.equal(well.level,2);
+ assert.equal(toggleBuilding(well),false);assert.equal(toggleBuilding(well),true);
+ assert.equal(drainStorage(well),null);
+ well.level=10;assert.equal(upgradeBuilding(entities,well),null);
+ const tank={id:"t",kind:"storage",at:{x:40,z:0},stock:145};assert.equal(drainStorage(tank),145);assert.equal(tank.stock,0);
+ assert.equal(normalizePipeLevel(12),5);assert.equal(normalizePipeLevel(-1),1);
+});
+test("upgrade refuses insufficient space without changing the level",()=>{
+ const a={id:"a",kind:"well",at:{x:0,z:0},level:1},b={id:"b",kind:"well",at:{x:8,z:0},level:1};
+ assert.equal(canUpgradeBuilding([a,b],a),false);assert.equal(upgradeBuilding([a,b],a),null);assert.equal(a.level,1);
+});
