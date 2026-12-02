@@ -2,7 +2,8 @@ import * as d3 from "d3";
 import {feature} from "topojson-client";
 import {WorldRenderer} from "../graphics/world-renderer.ts";
 import {CityIndex,type IndustrialCity} from "../simulation/cities.ts";
-import {CityLayer,type LabelBounds} from "../ui/city-layer.ts";
+import {CityLayer,type LabelBounds,type CityMarker} from "../ui/city-layer.ts";
+import {getHeadquarters,foundHeadquarters} from "../simulation/headquarters.ts";
 import {compile,fill,tint,projection,TerritoryIndex,WORLD_WIDTH,WORLD_HEIGHT,type Territory,type MapFeature,type XY} from "../geography/world.ts";
 import * as history from "../history/source.ts";
 import * as oil from "../industry/catalog.ts";
@@ -86,7 +87,7 @@ export class WorldController {
     el<HTMLButtonElement>("oilRetry").onclick=()=>void this.loadOil();
     el<HTMLButtonElement>("oilClose").onclick=()=>{this.panelOpen=false;el("oilDetails").hidden=true;};
     document.addEventListener("visibilitychange",()=>this.clock.suspend(performance.now()));
-    this.controls();
+    this.controls();this.refreshHeadquarters();
   }
   static async create():Promise<WorldController>{
     const gpu=await WorldRenderer.create(el<HTMLCanvasElement>("map"));
@@ -131,7 +132,7 @@ export class WorldController {
     const {x,y,k}=this.transform,s=this.base*k;
     try{this.gpu.render({width:this.width,height:this.height,scale:s,x,y});}
     catch(e){this.pause();el("error").hidden=false;el("error").textContent="Error del motor gráfico: "+String(e);return;}
-    const cityBounds=this.cityLayer.draw(this.cities,s,x,y,this.width,this.height);this.drawLabels(s,cityBounds);
+    const cityBounds=this.cityLayer.draw(this.cities,s,x,y,this.width,this.height,this.headquartersMarker());this.drawLabels(s,cityBounds);
     el("zoom").textContent="Zoom "+k.toFixed(1)+"×";
     el<HTMLButtonElement>("plus").disabled=k>=MAX_ZOOM-.001;el<HTMLButtonElement>("minus").disabled=k<=1.001;
     if(this.moving&&this.lastFrame&&now>this.lastFrame)el("fps").textContent="FPS: "+Math.round(1000/(now-this.lastFrame));
@@ -153,6 +154,23 @@ export class WorldController {
       label.textContent=a.name;label.hidden=false;label.style.left=x+"px";label.style.top=y+"px";count++;
     }
     for(let i=count;i<this.labelPool.length;i++)this.labelPool[i].hidden=true;
+  }
+  hasHistoricalMap(){return !!this.period&&this.period===history.period(this.getDate())&&!this.pending&&!this.failed;}
+  getActiveCities(){
+    if(!this.hasHistoricalMap())return [];
+    return this.cities.map(city=>({...city,territory:this.index.groups.get(city.territoryKey)?.[0]?.name??"Territorio histórico"})).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+  }
+  getHeadquarters(){return getHeadquarters(this.snapshot);}
+  establishHeadquarters(cityId:string){
+    if(!this.hasHistoricalMap())return null;
+    const hq=foundHeadquarters(this.snapshot,cityId,this.cities);if(hq){this.pause();this.refreshHeadquarters();}return hq;
+  }
+  private headquartersMarker():CityMarker|null{
+    const hq=this.getHeadquarters();if(!hq)return null;const point=projection([hq.lon,hq.lat]);if(!point)return null;
+    return {id:hq.cityId,name:hq.name,point,territoryKey:this.index.at(point)?.key??""};
+  }
+  private refreshHeadquarters(){
+    const hq=this.getHeadquarters(),label=el("headquartersStatus");label.hidden=!hq;label.textContent=hq?"Tu sede: "+hq.name:"";this.schedule();
   }
   getDate(){return this.snapshot.date;}
   getBorderDate(){return this.period;}
@@ -180,7 +198,7 @@ export class WorldController {
     if(this.clock.speed)this.clockFrame=requestAnimationFrame(t=>this.tick(t));
   }
   async start(date:string){
-    this.pause();this.snapshot=initialSnapshot(date,history.iso(date));this.panelOpen=false;this.selectedKey=null;this.updateSelection();
+    this.pause();this.snapshot=initialSnapshot(date,history.iso(date));this.refreshHeadquarters();this.panelOpen=false;this.selectedKey=null;this.updateSelection();
     this.target.interrupt().call(this.zoom.transform,d3.zoomIdentity);
     this.generation++;this.pending=null;this.failed=false;
     if(this.period!==history.period(this.getDate())){this.period=null;this.index=new TerritoryIndex([]);this.cityIndex=new CityIndex(this.index);this.cities=[];this.labelRecords=[];this.oilIndex=new OilIndex(this.index,this.oilRows);this.petroleum=this.oilIndex.forYear(+this.getDate().slice(0,4));this.gpu.setCountries([]);this.gpu.setOil([]);this.oilYear=-1;this.schedule();}
@@ -189,7 +207,7 @@ export class WorldController {
   async restore(snapshot:GameSnapshot){
     this.pause();const state=parseSnapshot(JSON.stringify(snapshot));const date=history.iso(state.date);
     if(date!==state.date)throw Error("Fecha de guardado fuera del rango");
-    await this.start(state.date);this.snapshot=state;
+    await this.start(state.date);this.snapshot=state;this.refreshHeadquarters();
     this.snapshot.selectedLocation=state.selectedLocation;this.selectedKey=state.selectedLocation?this.index.at(projection(state.selectedLocation)!)?.key??null:null;
     this.panelOpen=!!this.selectedKey;this.updateSelection();
     const k=state.camera.zoom,x=Math.max(this.width*(1-k),Math.min(0,-state.camera.x*this.base*k)),y=Math.max(this.height*(1-k),Math.min(0,-state.camera.y*this.base*k));
