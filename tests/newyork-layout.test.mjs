@@ -14,11 +14,11 @@ test("Queens DEM extent, varied neighbourhoods and hundreds of editable urban pl
   assert.equal(TERRAIN_LAYERS.newyork.length,3);
   const city=newYorkLayout(),roads=city.filter(e=>e.kind==="road"),buildings=city.filter(isBuilding);
   console.log("New York procedural city:",roads.length,"roads,",buildings.length,"buildings");
-  assert.ok(roads.length>=35);assert.ok(roads.every(r=>r.roadType==="dirt_path"));
+  assert.ok(roads.length>=35);assert.ok(roads.some(r=>r.roadType==="dirt_path")&&roads.some(r=>r.roadType==="road")&&roads.some(r=>r.roadType==="avenue"));
   assert.ok(roads.some(r=>r.from.x!==r.to.x&&r.from.z!==r.to.z));assert.ok(planRoadNetwork(roads).junctions.length>=35);
-  assert.ok(buildings.length>=200&&buildings.length<=340, "building count "+buildings.length);
+  assert.ok(buildings.length>=340&&buildings.length<=440, "building count "+buildings.length);
   assert.ok(new Set(buildings.map(b=>b.kind)).size>=20);
-  for(const kind of ["town_hall","school","fire_station","urban_park","cottage","shops"])assert.ok(buildings.some(b=>b.kind===kind),kind);
+  for(const kind of ["town_hall","school","fire_station","urban_park","cottage","shops","steelworks","brickworks","machine_factory","food_factory","sawmill"])assert.ok(buildings.some(b=>b.kind===kind),kind);
   assert.ok(buildings.filter(b=>b.kind==="urban_park").length>=3);
   assert.equal(city[0].kind,"road");assert.deepEqual(newYorkLayout(),city);
   for(const b of buildings)assert.ok(canPlace(city.filter(e=>e.id!==b.id),b.kind,b.at,1),b.id);

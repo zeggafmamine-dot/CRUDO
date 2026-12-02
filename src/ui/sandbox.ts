@@ -10,6 +10,8 @@ export function mountSandbox(onExit:()=>void){
  const screen=el("sandboxScreen"),canvasHost=el("sandboxCanvasHost"),status=el("sandboxStatus");
  let scene:IndustrialSandbox|null=null,generation=0,controller:AbortController|null=null;
  const entities:Record<SandboxMapId,Entity[]|undefined>={oilcreek:[],permian:[],santapaula:[],baku:[],newyork:undefined};
+ const animation=el<HTMLButtonElement>("sandboxAnimation");let animationEnabled=true;
+ animation.onclick=()=>{animationEnabled=!animationEnabled;animation.setAttribute("aria-pressed",String(animationEnabled));scene?.setUrbanAnimation(animationEnabled);};
  const grid=el<HTMLButtonElement>("sandboxGrid");let gridVisible=false;
  grid.onclick=()=>{gridVisible=!gridVisible;grid.setAttribute("aria-pressed",String(gridVisible));scene?.setGrid(gridVisible);};
  const buttons=Array.from(screen.querySelectorAll<HTMLButtonElement>("[data-build-tool]"));
@@ -76,7 +78,7 @@ export function mountSandbox(onExit:()=>void){
    const {IndustrialSandbox}=await import("../graphics/local3d/scene.ts");
    const instance=await IndustrialSandbox.create(canvas,entities[mapId],(next,message)=>{if(id!==generation)return;entities[mapId]=next;el("sandboxCounts").textContent=summary(next);status.textContent=message;},mapId,abort.signal,(entity,reading,canUpgrade)=>{if(id===generation)inspect(entity,reading,canUpgrade);},askCrossing);
    if(id!==generation){instance.dispose();return;}
-   scene=instance;instance.setGrid(gridVisible);instance.setSpeed(Number(speed.value));el("sandboxBackend").textContent=instance.backend;
+   scene=instance;instance.setUrbanAnimation(animationEnabled);instance.setGrid(gridVisible);instance.setSpeed(Number(speed.value));el("sandboxBackend").textContent=instance.backend;
    for(const b of buttons)b.disabled=false;levelSelect.disabled=false;citySelect.disabled=false;cityButton.disabled=false;select("well");
   }catch(e){if(id===generation)status.textContent="No se pudo iniciar la escena 3D: "+String(e);}
  };

@@ -166,7 +166,12 @@ export const CITY_BUILDINGS={
   "power_station": {"name":"Central eléctrica","width":64,"depth":48,"description":"Sala de máquinas, calderas y subestación","category":"Infraestructuras urbanas"},
   "waterworks": {"name":"Planta de agua","width":56,"depth":44,"description":"Depósitos de tratamiento y sala de bombeo","category":"Infraestructuras urbanas"},
   "water_tower": {"name":"Torre de agua","width":24,"depth":24,"description":"Depósito elevado con soportes y escalera","category":"Infraestructuras urbanas"},
-  "urban_park": {"name":"Parque urbano","width":68,"depth":56,"description":"Jardines, árboles, caminos, bancos y fuente","category":"Espacios públicos"}
+  "urban_park": {"name":"Parque urbano","width":68,"depth":56,"description":"Jardines, árboles, caminos, bancos y fuente","category":"Espacios públicos"},
+  "steelworks": {"name":"Fundición de acero","width":76,"depth":56,"description":"Horno, nave metálica y dos chimeneas","category":"Fábricas"},
+  "brickworks": {"name":"Fábrica de ladrillos","width":64,"depth":48,"description":"Hornos de ladrillo, patios de secado y chimenea","category":"Fábricas"},
+  "machine_factory": {"name":"Fábrica de maquinaria","width":64,"depth":44,"description":"Naves de montaje, grúa y chimenea","category":"Fábricas"},
+  "food_factory": {"name":"Fábrica alimentaria","width":52,"depth":40,"description":"Silos, nave de procesamiento y caldera","category":"Fábricas"},
+  "sawmill": {"name":"Serradero","width":64,"depth":44,"description":"Nave de corte, troncos apilados y caldera","category":"Fábricas"}
 } as const;
 export type CityKind=keyof typeof CITY_BUILDINGS;
 export const CITY_KINDS=Object.keys(CITY_BUILDINGS) as CityKind[];

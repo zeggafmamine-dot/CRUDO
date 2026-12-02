@@ -16,6 +16,7 @@ import {ROAD_SPECS,isRoadTool,roadPoint,planRoadPlacement,roadLength,type RoadKi
 import {roadNetwork} from "../../construction/road-network.ts";
 import {roadModel} from "./models/roads.ts";
 import {newYorkLayout} from "../../construction/newyork-layout.ts";
+import {UrbanAnimation} from "./urban-animation.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
@@ -25,6 +26,7 @@ export class IndustrialSandbox {
  private picker:SandboxPicking;
  private terrain=createTerrain(()=>{this.dirty=true;this.canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);});
  private objects=new THREE.Group();
+ private readonly urban=new UrbanAnimation();
  private marker=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.5,0,-.5),new THREE.Vector3(.5,0,-.5),new THREE.Vector3(.5,0,.5),new THREE.Vector3(-.5,0,.5)]),new THREE.LineBasicMaterial({color:"#e4b75b",depthTest:false}));
  private level=1;private pipeLevel=1;
  private selectedId:string|null=null;
@@ -49,7 +51,7 @@ export class IndustrialSandbox {
   canvas.dataset.exteriorMeshes=String(this.terrain.exteriorMeshes);canvas.dataset.exteriorSource=realMap.height&&realMap.surroundings?"geographic":"procedural";canvas.dataset.terrainMaterial="splat-pbr-3";canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;
-  this.scene.add(this.objects,this.marker);for(const e of entities)if(e.kind!=="road")this.addMesh(e);this.rebuildRoadNetwork();
+  this.scene.add(this.objects,this.marker,this.urban.group);for(const e of entities)if(e.kind!=="road")this.addMesh(e);this.rebuildRoadNetwork();
   this.view.initialize();if(realMap.id==="newyork")this.view.cityOverview();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
@@ -72,7 +74,8 @@ export class IndustrialSandbox {
  private loop=(now:number)=>{
   if(this.disposed)return;
   if(this.simulation.tick(now,document.hidden)){this.syncReadings();this.canvas.dataset.simDay=this.simulation.day.toFixed(2);}
-  if(this.view.step(now)||this.dirty){
+  const animated=this.urban.tick(now,this.simulation.speed,document.hidden);
+  if(this.view.step(now)||this.dirty||animated){
    this.camera.updateMatrixWorld(true);
    this.renderer.render(this.scene,this.camera);this.dirty=false;
    // Read-only diagnostic for browser regression tests and development.
@@ -148,7 +151,10 @@ export class IndustrialSandbox {
  private addMesh(e:Entity){const g=this.modelLibrary.model(e,e.kind==="pipeline"?this.buildings():[]);this.meshes.set(e.id,g);this.objects.add(g);}
  private removeMesh(id:string){const mesh=this.meshes.get(id);if(mesh){this.objects.remove(mesh);disposeObject(mesh);this.meshes.delete(id);}if(this.selectedId===id){this.selectedId=null;this.inspected(null,null);}this.dirty=true;}
  private remove(id:string){const removed=this.simulation.remove(id);if(removed){this.removeMesh(id);if(removed.kind==="road")this.rebuildRoadNetwork();this.syncReadings();}}
- private report(message:string){this.changed(this.entities,message);}
+ setUrbanAnimation(enabled:boolean){this.urban.setEnabled(enabled);this.dirty=true;this.canvas.dataset.urbanAnimation=String(enabled);}
+ private report(message:string){const entities=this.entities;if(this.urban.update(entities)){const c=this.urban.counts;
+  this.canvas.dataset.population=String(c.population);this.canvas.dataset.pedestrians=String(c.pedestrians);this.canvas.dataset.cars=String(c.cars);this.canvas.dataset.chimneys=String(c.chimneys);this.dirty=true;
+ }this.changed(entities,message);}
  private place(p:Point){
   if(this.tool==="navigate"||this.tool==="operate")return;
   if(this.tool==="erase"){
@@ -162,5 +168,5 @@ export class IndustrialSandbox {
  undo(){if(this.pendingCrossing)return;const result=this.simulation.undoLast();if(result){this.removeMesh(result.removed.id);if(result.removed.kind==="road")this.rebuildRoadNetwork();for(const p of result.updated)this.rebuild(p);this.syncReadings();this.first=null;this.clearLine();this.report("Última construcción retirada.");}}
  overview(){this.dirty=true;this.view.overview();}
  resetCamera(){this.dirty=true;this.view.reset();}
- dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();this.daylight.dispose();disposeObject(this.scene);this.modelLibrary.dispose();this.meshes.clear();this.renderer.dispose();}
+ dispose(){this.canvas.parentElement?.querySelector('[data-real-map-credit]')?.remove();this.disposed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.view.dispose();this.canvas.removeEventListener("wheel",this.onWheel,true);this.canvas.removeEventListener("pointerdown",this.onDown);this.canvas.removeEventListener("pointerup",this.onUp);this.canvas.removeEventListener("pointermove",this.onMove);this.canvas.removeEventListener("pointerleave",this.onLeave);this.scene.remove(this.terrain.group,this.terrain.grid);this.terrain.release();this.daylight.dispose();this.urban.dispose();disposeObject(this.scene);this.modelLibrary.dispose();this.meshes.clear();this.renderer.dispose();}
 }
