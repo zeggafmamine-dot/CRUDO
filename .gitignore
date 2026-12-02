@@ -16,3 +16,5 @@ dist/
 /public/maps/*/surroundings/
 
 /public/atlas/
+
+/public/maps/newyork/tiles/

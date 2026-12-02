@@ -9,7 +9,7 @@ import type {IndustrialSandbox} from "../graphics/local3d/scene.ts";
 export function mountSandbox(onExit:()=>void){
  const screen=el("sandboxScreen"),canvasHost=el("sandboxCanvasHost"),status=el("sandboxStatus");
  let scene:IndustrialSandbox|null=null,generation=0,controller:AbortController|null=null;
- const entities:Record<SandboxMapId,Entity[]>={oilcreek:[],permian:[],santapaula:[],baku:[]};
+ const entities:Record<SandboxMapId,Entity[]|undefined>={oilcreek:[],permian:[],santapaula:[],baku:[],newyork:undefined};
  const grid=el<HTMLButtonElement>("sandboxGrid");let gridVisible=false;
  grid.onclick=()=>{gridVisible=!gridVisible;grid.setAttribute("aria-pressed",String(gridVisible));scene?.setGrid(gridVisible);};
  const buttons=Array.from(screen.querySelectorAll<HTMLButtonElement>("[data-build-tool]"));
@@ -69,7 +69,7 @@ export function mountSandbox(onExit:()=>void){
   controller?.abort();const abort=new AbortController();controller=abort;
   const id=++generation;screen.hidden=false;status.textContent="Preparando relieve y motor gráfico…";el("sandboxBackend").textContent="";el("sandboxMapTitle").textContent=SANDBOX_MAPS[mapId].title+" · 3.072 × 3.072 m";
   const summary=(list:Entity[])=>{const n=counts(list),city=list.filter(e=>isCityKind(e.kind)).length,roads=list.filter(e=>e.kind==="road").length;return n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías"+(city?" · "+city+" edificios":"")+(roads?" · "+roads+" vías":"");};
-  el("sandboxCounts").textContent=summary(entities[mapId]);el("sandboxExit").focus();
+  el("sandboxCounts").textContent=summary(entities[mapId]??[]);el("sandboxExit").focus();
   for(const b of buttons)b.disabled=true;levelSelect.disabled=true;citySelect.disabled=true;cityButton.disabled=true;
   const canvas=document.createElement("canvas");canvas.id="sandboxCanvas";canvas.dataset.map=mapId;canvas.setAttribute("aria-label","Terreno industrial 3D");canvasHost.replaceChildren(canvas);
   try{

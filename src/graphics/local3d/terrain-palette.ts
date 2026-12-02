@@ -12,7 +12,8 @@ export const TERRAIN_LAYERS:Record<SandboxMapId,readonly [TerrainLayer,TerrainLa
  oilcreek:[grass,dirt,rock],
  permian:[dry,dirt,rock],
  santapaula:[withered,dry,rock],
- baku:[dry,dirt,rock]
+ baku:[dry,dirt,rock],
+ newyork:[grass,dirt,rock]
 };
 /** Three normalized splat weights: vegetation/arid ground, soil, exposed rock.
  * Height is relative to the map center; use slope as the dominant rock signal.
