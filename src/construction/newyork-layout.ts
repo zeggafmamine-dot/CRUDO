@@ -1,6 +1,6 @@
 import {canPlace,snap,type Entity,type Building,type Point} from "./sandbox.ts";
 import {buildingSpec,type CityKind} from "./buildings.ts";
-import {planRoadPlacement,roadLength,type Road} from "./roads.ts";
+import {planRoadPlacement,roadLength,type Road,type RoadKind} from "./roads.ts";
 import {project} from "./pipes.ts";
 
 /** A fictional city, with distinct districts and varied block sizes.
@@ -24,25 +24,26 @@ const CIVIC:readonly [CityKind,number,number][]=[
  ["town_hall",0,0],["school",-420,-260],["fire_station",390,200],["hospital",400,-260],["police_station",-220,40],
  ["library",120,-140],["post_office",-120,220],["bank",220,40],["market_hall",-360,200],["university",160,-420],
  ["school",390,380],["fire_station",-480,340],["church",-320,-80],["museum",200,80],["theatre",-100,-200],
- ["train_station",-480,450],["bus_station",480,-380],["hotel",200,-80],["textile_mill",500,440],["water_tower",-500,-400]
+ ["train_station",-480,450],["bus_station",480,-380],["hotel",200,-80],["textile_mill",500,440],["water_tower",-500,-400],
+ ["steelworks",430,460],["brickworks",530,280],["machine_factory",340,400],["food_factory",-380,440],["sawmill",-520,320],["power_station",530,120]
 ];
 const PARKS=[pt(-340,-410),pt(210,-150),pt(-340,150),pt(420,420)];
-const MAX_BUILDINGS=340;
+const MAX_BUILDINGS=440;
 function random(seed:number){let n=seed|0;return ()=>{n=Math.imul(n,1664525)+1013904223|0;return (n>>>0)/4294967296;};}
 function near(a:Point,b:Point){return Math.hypot(a.x-b.x,a.z-b.z);}
 export function newYorkLayout():Entity[]{
  const entities:Entity[]=[],lots:Lot[]=[],roads:Road[]=[];
  let roadId=0,buildingId=0;
- const addRoad=(from:Point,to:Point)=>{
-  const plan=planRoadPlacement(entities,"dirt_path",from,to);if(plan.status!=="ready")return;
-  const r:Road={id:"ny-street-"+(++roadId),kind:"road",roadType:"dirt_path",from:plan.from,to:plan.to};
+ const addRoad=(from:Point,to:Point,roadType:RoadKind="dirt_path")=>{
+  const plan=planRoadPlacement(entities,roadType,from,to);if(plan.status!=="ready")return;
+  const r:Road={id:"ny-street-"+(++roadId),kind:"road",roadType,from:plan.from,to:plan.to};
   roads.push(r);entities.push(r);
  };
  // Stagger the north-south streets at district boundaries; main axes
  // are continuous, side streets form T-junctions rather than a universal grid.
  for(let i=0;i<ROW_Z.length;i++){
   const adjacent=[...(ROW_X[i-1]??[]),...(ROW_X[i]??[])];
-  addRoad(pt(Math.min(...adjacent),ROW_Z[i]),pt(Math.max(...adjacent),ROW_Z[i]));
+  addRoad(pt(Math.min(...adjacent),ROW_Z[i]),pt(Math.max(...adjacent),ROW_Z[i]),i===3?"avenue":i===5?"road":"dirt_path");
  }
  const vertical=new Map<number,[number,number][]>();
  for(let i=0;i<ROW_X.length;i++){
@@ -50,7 +51,7 @@ export function newYorkLayout():Entity[]{
   for(const x of xs){const spans=vertical.get(x)??[];const last=spans.at(-1);if(last&&last[1]===z0)last[1]=z1;else spans.push([z0,z1]);vertical.set(x,spans);}
   for(let j=0;j<xs.length-1;j++)lots.push({id:lots.length,minX:xs[j],maxX:xs[j+1],minZ:z0,maxZ:z1,x:(xs[j]+xs[j+1])/2,z:(z0+z1)/2});
  }
- for(const [x,spans] of vertical)for(const [a,b] of spans)addRoad(pt(x,a),pt(x,b));
+ for(const [x,spans] of vertical)for(const [a,b] of spans)addRoad(pt(x,a),pt(x,b),x===80?"road":"dirt_path");
  // Irregular outer streets, with bends and diagonal approaches.
  const perimeter=[
   [pt(-480,-536),pt(-640,-376)], [pt(-640,-376),pt(-840,-252)], [pt(-840,-252),pt(-920,-40)],
@@ -117,6 +118,13 @@ export function newYorkLayout():Entity[]{
     place("brick_house",item.p,item.lot)||place("cottage",item.p,item.lot);
    }
    if(buildingId>=MAX_BUILDINGS-30)break;
+  }
+ }
+ // Side-street housing fills the long edges of large blocks, leaving parks intact.
+ for(const lot of lots){if(parkLots.has(lot.id))continue;
+  for(const side of [-1,1])for(let z=lot.minZ+44;z<lot.maxZ-40&&buildingId<MAX_BUILDINGS-30;z+=26){
+   const kind:CityKind=rng()<.5?"brick_house":"duplex",s=buildingSpec(kind),x=side<0?lot.minX+s.width/2+12:lot.maxX-s.width/2-12;
+   place(kind,pt(x,z),lot)||place("cottage",pt(x,z),lot);
   }
  }
  // Suburban houses line the irregular outer roads. They remain axis-aligned
