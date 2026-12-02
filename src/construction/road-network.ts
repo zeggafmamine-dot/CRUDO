@@ -22,7 +22,7 @@ export function planRoadNetwork(roads:readonly Road[]):RoadPlan{
  for(const r of roads){add(r.from,r,0);add(r.to,r,1);}
  for(let i=0;i<roads.length;i++)for(let j=i+1;j<roads.length;j++){
   const a=roads[i],b=roads[j],ax=a.to.x-a.from.x,az=a.to.z-a.from.z,bx=b.to.x-b.from.x,bz=b.to.z-b.from.z,dx=b.from.x-a.from.x,dz=b.from.z-a.from.z;
-  const det=ax*bz-az*bx;if(Math.abs(det)<E)continue;
+  const det=ax*bz-az*bx;if(Math.abs(det)<=E*Math.hypot(ax,az)*Math.hypot(bx,bz))continue;
   const t=(dx*bz-dz*bx)/det,u=(dx*az-dz*ax)/det;
   if(t<-E||t>1+E||u<-E||u>1+E)continue;
   const at={x:a.from.x+ax*t,z:a.from.z+az*t};add(at,a,t);add(at,b,u);
@@ -36,6 +36,15 @@ export function planRoadNetwork(roads:readonly Road[]):RoadPlan{
   if(n.roads.size<2)continue;
   const incident=[...n.roads.keys()].map(id=>byId.get(id)!).sort((a,b)=>ROAD_SPECS[b.roadType].rank-ROAD_SPECS[a.roadType].rank||a.id.localeCompare(b.id));
   const owner=incident[0],maxHalf=ROAD_SPECS[owner.roadType].width/2;
+  // A degree-two straight continuation is not an intersection. Keep both
+  // ribbons, shoulders and markings intact. A width change needs a taper.
+  const arms:{road:Road;x:number;z:number}[]=[];
+  for(const r of incident){const t=n.roads.get(r.id)!,length=lengths.get(r.id)!;if(length<E)continue;
+   const x=(r.to.x-r.from.x)/length,z=(r.to.z-r.from.z)/length;
+   if(t>E)arms.push({road:r,x:-x,z:-z});if(t<1-E)arms.push({road:r,x,z});
+  }
+  const straight=arms.length===2&&Math.abs(arms[0].x*arms[1].z-arms[0].z*arms[1].x)<1e-5&&arms[0].x*arms[1].x+arms[0].z*arms[1].z<-.99999;
+  if(straight&&arms[0].road.roadType===arms[1].road.roadType)continue;
   const points:Point[]=[];
   for(const r of incident){
    const t=n.roads.get(r.id)!,length=lengths.get(r.id)!;if(length<E)continue;
@@ -50,7 +59,7 @@ export function planRoadNetwork(roads:readonly Road[]):RoadPlan{
     const u=t*length+direction*setback,x=r.from.x+dx*u,z=r.from.z+dz*u;
     points.push({x:x-dz*half,z:z+dx*half},{x:x+dz*half,z:z-dx*half});
     // A cross section at the node prevents pinched seams at short or acute arms.
-    points.push({x:n.at.x-dz*half,z:n.at.z+dx*half},{x:n.at.x+dz*half,z:n.at.z-dx*half});
+    if(!straight)points.push({x:n.at.x-dz*half,z:n.at.z+dx*half},{x:n.at.x+dz*half,z:n.at.z-dx*half});
     lo=Math.min(lo,u);hi=Math.max(hi,u);
    }
    if(hi-lo>E)cuts.get(r.id)!.push([lo,hi]);

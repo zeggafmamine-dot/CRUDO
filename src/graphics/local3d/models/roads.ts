@@ -10,6 +10,19 @@ function clip(poly:V[],axis:"u"|"v",value:number,sign:number):V[]{
   if(da>=0)out.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);out.push({u:a.u+(b.u-a.u)*t,v:a.v+(b.v-a.v)*t,y:a.y+(b.y-a.y)*t});}
  }return out;
 }
+/** A world-anchored dash phase keeps markings aligned even if a segment was
+ * drawn in the reverse direction or added later. */
+export function roadMarkings(road:Road,lo:number,hi:number):[number,number][]{
+ const length=roadLength(road);if(length<1e-8||hi<=lo)return [];
+ const dx=(road.to.x-road.from.x)/length,dz=(road.to.z-road.from.z)/length;
+ const sign=Math.abs(dx)>1e-5?(dx>0?1:-1):(dz>0?1:-1);
+ const origin=sign*(road.from.x*dx+road.from.z*dz),a=origin+sign*lo,b=origin+sign*hi,out:[number,number][]=[];
+ for(let k=Math.floor(Math.min(a,b)/9)*9;k<=Math.max(a,b);k+=9){
+  const p=(k-origin)/sign,q=(k+4-origin)/sign,start=Math.max(lo,Math.min(p,q)),end=Math.min(hi,Math.max(p,q));
+  if(end>start+1e-8)out.push([start,end]);
+ }
+ return out;
+}
 /** Road ribbons clipped to exact rendered terrain triangles, rather than spanning hills. */
 export function roadGeometry(road:Road,layout?:RoadLayout){
  const spec=ROAD_SPECS[road.roadType],length=roadLength(road),half=spec.width/2,pos:number[]=[],colors:number[]=[];
@@ -38,7 +51,7 @@ export function roadGeometry(road:Road,layout?:RoadLayout){
    if(road.roadType!=="dirt_path"){
     const lo=Math.min(...poly.map(p=>p.u)),hi=Math.max(...poly.map(p=>p.u));
     for(const lane of road.roadType==="avenue"?[-3,0,3]:[0]){const stripe=band(poly,lane-.09,lane+.09);if(stripe.length<3)continue;
-     for(let k=Math.floor(lo/9)*9;k<=hi;k+=9)emit(clip(clip(stripe,"u",k,1),"u",k+4,-1),line,.025);
+     for(const [a,b] of roadMarkings(road,lo,hi))emit(clip(clip(stripe,"u",a,1),"u",b,-1),line,.025);
     }
    }
   }

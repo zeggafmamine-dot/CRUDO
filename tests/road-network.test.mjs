@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {planRoadNetwork,junctionBlocksBuilding} from "../src/construction/road-network.ts";
-import {roadGeometry,junctionGeometry} from "../src/graphics/local3d/models/roads.ts";
+import {roadGeometry,junctionGeometry,roadMarkings} from "../src/graphics/local3d/models/roads.ts";
 import {realMap} from "../src/construction/real-map.js";
 const road=(id,roadType,x,z,xx,zz)=>({id,kind:"road",roadType,from:{x,z},to:{x:xx,z:zz}});
 test("crossing and T-junction split existing ribbons and give priority to widest road",()=>{
@@ -30,4 +30,17 @@ test("nearby junction setbacks never invert the remaining road segment",()=>{
  const p=planRoadNetwork([a,b,c]);assert.equal(p.junctions.length,2);
  assert.ok(p.layouts.get("a").intervals.every(([a,b])=>b>a));
  assert.ok(p.layouts.get("a").intervals.some(([a,b])=>a>=40&&b<=44));
+});
+
+test("same-type collinear road segments do not create false intersections",()=>{
+ const a=road("a","road",0,0,40,20),b=road("b","road",80,40,40,20),c=road("c","road",-40,-20,0,0);
+ const p=planRoadNetwork([a,b,c]);assert.equal(p.junctions.length,0);
+ for(const r of [a,b,c])assert.deepEqual(p.layouts.get(r.id).intervals,[[0,Math.hypot(r.to.x-r.from.x,r.to.z-r.from.z)]]);
+ const taper=planRoadNetwork([a,road("wide","avenue",40,20,80,40)]);assert.equal(taper.junctions.length,1);assert.equal(taper.junctions[0].polygon.length,4);
+});
+test("world-anchored dash pattern is identical across segment splits and reversals",()=>{
+ const a=road("a","road",0,0,40,0),b=road("b","road",40,0,80,0),reverse=road("r","road",80,0,40,0);
+ const world=(r)=>roadMarkings(r,0,40).map(([a,b])=>[r.from.x+(r.to.x>r.from.x?a:-a),r.from.x+(r.to.x>r.from.x?b:-b)].sort((a,b)=>a-b)).sort((a,b)=>a[0]-b[0]);
+ assert.deepEqual(world(b),world(reverse));
+ assert.deepEqual(world(a).concat(world(b)),roadMarkings(road("whole","road",0,0,80,0),0,80).flatMap(([a,b])=>a<40&&b>40?[[a,40],[40,b]]:[[a,b]]));
 });
