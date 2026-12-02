@@ -11,7 +11,8 @@ const withered:TerrainLayer={asset:"withered_grass",tileMetres:8,color:[151,137,
 export const TERRAIN_LAYERS:Record<SandboxMapId,readonly [TerrainLayer,TerrainLayer,TerrainLayer]>={
  oilcreek:[grass,dirt,rock],
  permian:[dry,dirt,rock],
- santapaula:[withered,dry,rock]
+ santapaula:[withered,dry,rock],
+ baku:[dry,dirt,rock]
 };
 /** Three normalized splat weights: vegetation/arid ground, soil, exposed rock.
  * Height is relative to the map center; use slope as the dominant rock signal.
@@ -19,7 +20,8 @@ export const TERRAIN_LAYERS:Record<SandboxMapId,readonly [TerrainLayer,TerrainLa
 export function terrainWeights(id:SandboxMapId,height:number,slope:number,moisture:number,detail:number):[number,number,number]{
  const high=id==="santapaula"?smooth(100,300,height):id==="oilcreek"?smooth(80,210,height):0;
  const rock=Math.max(smooth(.26,.80,slope),high*.50);
- const exposed=id==="permian"?smooth(-.55,.48,moisture+detail*.32):smooth(-.18,.40,-moisture+detail*.28);
- const soil=Math.max(smooth(.10,.37,slope)*.75,exposed*(id==="permian"?.60:.88));
+ const arid=id==="permian"||id==="baku";
+ const exposed=arid?smooth(-.55,.48,moisture+detail*.32):smooth(-.18,.40,-moisture+detail*.28);
+ const soil=Math.max(smooth(.10,.37,slope)*.75,exposed*(arid?.60:.88));
  return [(1-rock)*(1-soil),(1-rock)*soil,rock];
 }

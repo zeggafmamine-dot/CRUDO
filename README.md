@@ -54,7 +54,7 @@ Ambos mapas conservan sus centros, altura y materiales; se reduce el ancho y lar
 La rueda modifica una distancia objetivo logarítmica; la cámara se aproxima gradualmente con velocidad limitada. Se evitan raycasts de construcción al arrastrar o durante el zoom y se limita el DPR a 1,5 en pantallas de alta densidad, sin variar resolución al acercar/alejar. No se modifican mapas ni escala de edificios. Rendimiento pendiente de medida en GPU real.
 
 ### Tercer mapa: Santa Paula, California
-Zona petrolífera montañosa, 3.072 × 3.072 m, barrancos y pendientes pronunciadas, textura Rock With Lichen CC0. Relieve geográfico si está disponible; alternativa sintética de montaña identificada. Construcciones independientes y mismas herramientas. El selector contiene tres mapas y mantiene el zoom suavizado.
+Zona petrolífera montañosa, 3.072 × 3.072 m, barrancos y pendientes pronunciadas, textura Rock With Lichen CC0. Relieve geográfico si está disponible; alternativa sintética de montaña identificada. Construcciones independientes y mismas herramientas. El selector contiene cuatro mapas y mantiene el zoom suavizado.
 
 ### 20 modelos de construcción
 Pozo y Almacén disponen de diez niveles cada uno, elegibles directamente antes de colocar. Modelos 3D originales, desde cabezal y tanque hasta campo de pozos y macroparque de tanques; huellas rectangulares crecientes, comprobación de solapes y pendiente, contorno de colocación. No refinerías ni fábricas. El nivel es visual, sin producción ni costes todavía.
@@ -64,3 +64,6 @@ Los 20 edificios tienen tres luces físicas y se pueden parar/arrancar en Gestio
 
 ### Laboratorio jugable: mejoras y red
 Gestionar o Navegar permite seleccionar instalaciones y mejorarlas un nivel si cabe su nueva huella y no invade terreno o tuberías ajenas. Conserva estado, inventario y nodos de conexión. El modo de desarrollo permite pausar, acelerar ×4 y retirar crudo para repetir ensayos. Las tuberías admiten extremos en edificios, terreno o tramos existentes; un cruce interior abre un diálogo de unión (nodo compartido con caudal por segmento) o puente (sin conexión hidráulica, elevación vertical y descenso). No se permite superposición colineal, atravesar edificios ajenos ni unir sobre un puente elevado. Los cruces próximos incompatibles se rechazan. La geometría usa entrada hasta borde de plataforma, colectores lógicos en el centro y reserva de gálibo para los cinco tamaños. No economía ni guardado persistente todavía.
+
+### Cuarto mapa: Balakhani (Bakú)
+Zona de extracción histórica de Azerbaiyán, 3.072 × 3.072 m. DEM Mapzen/AWS Terrarium descargado al directorio público durante la compilación, con alternativa remota y relieve sintético claramente identificado. Materiales áridos Poly Haven CC0. Mismas herramientas y construcciones independientes.

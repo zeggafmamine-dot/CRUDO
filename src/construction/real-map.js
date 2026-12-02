@@ -1,13 +1,14 @@
-// Two fixed geographic extents. Only numerical elevations, never aerial imagery.
+// Fixed geographic extents. Only numerical elevations, never aerial imagery.
 export const MAP_HALF=1536;
 const HALF=MAP_HALF,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
 export const SANDBOX_MAPS={
  oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Hierba / tierra / roca"},
  permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Suelo árido / tierra / roca"},
- santapaula:{title:"Santa Paula · California",lat:34.43,lon:-119.07,material:"Hierba seca / suelo árido / roca"}
+ santapaula:{title:"Santa Paula · California",lat:34.43,lon:-119.07,material:"Hierba seca / suelo árido / roca"},
+ baku:{title:"Balakhani · Bakú, Azerbaiyán",lat:40.465833,lon:49.921111,material:"Suelo árido / tierra / roca"}
 };
 const px=x=>(x/W+.5)*N,py=y=>(.5-y/W)*N;
-const attribution=id=>SANDBOX_MAPS[id].title+" · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles";
+const attribution=id=>SANDBOX_MAPS[id].title+" · Relieve: "+(id==="baku"?"Mapzen / AWS Terrain Tiles (fuentes globales; ver atribución)":"USGS 3DEP / Mapzen / AWS Terrain Tiles");
 export const realMap={id:"oilcreek",height:null,attribution:attribution("oilcreek")};
 const loaded=new Map(),pending=new Map();
 function image(url){
@@ -18,10 +19,15 @@ function image(url){
  });
 }
 function canvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const ctx=c.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Canvas 2D no disponible");return ctx;}
-async function getElevation(id){
+// Shared by the build-time cache and browser to avoid tile-origin mismatches.
+export function elevationExtent(id){
  const {lat,lon}=SANDBOX_MAPS[id],rad=lat*Math.PI/180,scale=1/Math.cos(rad),cx=R*lon*Math.PI/180,cy=R*Math.log(Math.tan(Math.PI/4+rad/2)),edge=HALF*scale;
  const left=cx-edge,right=cx+edge,top=cy+edge,bottom=cy-edge;
  const x0=Math.floor((px(left)-1)/256),x1=Math.floor((px(right)+1)/256),y0=Math.floor((py(top)-1)/256),y1=Math.floor((py(bottom)+1)/256);
+ return {cx,cy,scale,x0,x1,y0,y1,zoom:Z};
+}
+async function getElevation(id){
+ const {cx,cy,scale,x0,x1,y0,y1}=elevationExtent(id);
  const width=(x1-x0+1)*256,height=(y1-y0+1)*256,ctx=canvas(width,height);
  // A smaller extent must not reinterpret a cached 6 km mosaic with the wrong tile origin.
  let local=null;try{local=await image(new URL("maps/"+id+"/elevation-3072.png",document.baseURI).href);}catch{}
@@ -40,7 +46,12 @@ async function getElevation(id){
  }
  if(!ready){
  const jobs=[];
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)jobs.push(image("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+Z+"/"+x+"/"+y+".png").then(img=>ctx.drawImage(img,(x-x0)*256,(y-y0)*256)));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  const path=Z+"/"+x+"/"+y+".png";
+  const remote=()=>image("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+path);
+  const local=id==="baku"?image(new URL("maps/baku/tiles/"+path,document.baseURI).href).catch(remote):remote();
+  jobs.push(local.then(img=>{if(img.width!==256||img.height!==256)throw Error("Tesela DEM inválida");ctx.drawImage(img,(x-x0)*256,(y-y0)*256);}));
+ }
  await Promise.all(jobs);
  }
  const a=ctx.getImageData(0,0,width,height).data,h=new Float32Array(width*height);

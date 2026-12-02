@@ -13,7 +13,7 @@ import {realMap,SANDBOX_MAPS} from "../src/construction/real-map.js";
 test("Santa Paula fallback is distinct, mountainous and finite",()=>{
  const old=realMap.id;
  try{
-  assert.equal(Object.keys(SANDBOX_MAPS).length,3);
+  assert.equal(Object.keys(SANDBOX_MAPS).length,4);
   realMap.id="santapaula";
   let min=Infinity,max=-Infinity;
   for(let x=-1440;x<=1440;x+=80)for(let z=-1440;z<=1440;z+=80){const y=vertexHeight(x,z);assert.ok(Number.isFinite(y));min=Math.min(min,y);max=Math.max(max,y);}
@@ -46,4 +46,16 @@ test("building actions work without a renderer and preserve connections",()=>{
 test("upgrade refuses insufficient space without changing the level",()=>{
  const a={id:"a",kind:"well",at:{x:0,z:0},level:1},b={id:"b",kind:"well",at:{x:8,z:0},level:1};
  assert.equal(canUpgradeBuilding([a,b],a),false);assert.equal(upgradeBuilding([a,b],a),null);assert.equal(a.level,1);
+});
+
+import {elevationExtent} from "../src/construction/real-map.js";
+test("Balakhani has its own deterministic fallback and valid geographic tile extent",()=>{
+ const old=realMap.id;try{
+  realMap.id="baku";
+  const heights=[[-1000,-1000],[0,0],[1000,1000],[1000,-1000]].map(([x,z])=>vertexHeight(x,z));
+  assert.ok(heights.every(Number.isFinite));assert.deepEqual(heights,[[-1000,-1000],[0,0],[1000,1000],[1000,-1000]].map(([x,z])=>vertexHeight(x,z)));
+  assert.ok(Math.max(...heights)-Math.min(...heights)>10);
+  const e=elevationExtent("baku");assert.equal(e.zoom,14);assert.ok(e.x0<=e.x1&&e.y0<=e.y1);
+  assert.ok(e.x0>=0&&e.x1<2**e.zoom&&e.y0>=0&&e.y1<2**e.zoom);
+ }finally{realMap.id=old;}
 });
