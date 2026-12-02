@@ -6,8 +6,8 @@ import {ModelLibrary,disposeObject} from "../src/graphics/local3d/models.ts";
 import {IndustrialSimulation} from "../src/simulation/industrial.ts";
 import {realMap} from "../src/construction/real-map.js";
 import {pipeBlocked} from "../src/construction/pipes.ts";
-test("21 city models fit their footprints and share templates",()=>{
- assert.equal(CITY_KINDS.length,21);const library=new ModelLibrary();
+test("41 city models fit their footprints and share templates",()=>{
+ assert.equal(CITY_KINDS.length,41);const library=new ModelLibrary();
  try{for(const kind of CITY_KINDS){
   const entity={id:kind,kind,at:{x:0,z:0},level:10};
   const a=library.model(entity),b=library.model({...entity,id:kind+"2"});
@@ -16,7 +16,7 @@ test("21 city models fit their footprints and share templates",()=>{
   assert.ok(size.x<=s.width+.01&&size.z<=s.depth+.01,kind+" exceeds footprint: "+size.toArray());
   let lamp=false;a.traverse(o=>{if(o.userData.signalLamp)lamp=true;});assert.equal(lamp,false);
   disposeObject(a);disposeObject(b);
- }assert.equal(library.templateCount,21);}finally{library.dispose();}
+ }assert.equal(library.templateCount,41);}finally{library.dispose();}
 });
 test("city buildings occupy land but have no oil or upgrade mechanics",async()=>{
  const old=realMap.height;realMap.height=()=>0;

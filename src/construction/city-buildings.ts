@@ -145,7 +145,27 @@ export const CITY_BUILDINGS={
     "depth": 28,
     "description": "Torre con retranqueos",
     "category": "Bloques residenciales"
-  }
+  },
+  "hospital": {"name":"Hospital","width":60,"depth":48,"description":"Pabellones, urgencias y acceso de ambulancias","category":"Salud y seguridad"},
+  "fire_station": {"name":"Parque de bomberos","width":28,"depth":24,"description":"Cocheras, vehículos y torre de vigilancia","category":"Salud y seguridad"},
+  "police_station": {"name":"Comisaría","width":28,"depth":24,"description":"Edificio de seguridad y patio","category":"Salud y seguridad"},
+  "post_office": {"name":"Correos","width":28,"depth":24,"description":"Oficina postal y zona de reparto","category":"Servicios e instituciones"},
+  "library": {"name":"Biblioteca","width":32,"depth":26,"description":"Sala de lectura y entrada monumental","category":"Cultura y educación"},
+  "university": {"name":"Universidad","width":68,"depth":56,"description":"Tres alas académicas y patio central","category":"Cultura y educación"},
+  "museum": {"name":"Museo","width":44,"depth":32,"description":"Galerías de piedra y cubierta acristalada","category":"Cultura y educación"},
+  "church": {"name":"Iglesia","width":28,"depth":40,"description":"Nave, ábside y campanario","category":"Cultura y educación"},
+  "market_hall": {"name":"Mercado cubierto","width":40,"depth":32,"description":"Naves de mercado y puestos exteriores","category":"Comercio y oficinas"},
+  "shops": {"name":"Calle comercial","width":40,"depth":20,"description":"Cuatro locales con escaparates y toldos","category":"Comercio y oficinas"},
+  "hotel": {"name":"Hotel","width":36,"depth":30,"description":"Cinco plantas, marquesina y entrada","category":"Comercio y oficinas"},
+  "theatre": {"name":"Teatro","width":38,"depth":32,"description":"Sala principal, marquesina y caja escénica","category":"Cultura y educación"},
+  "office_block": {"name":"Edificio de oficinas","width":32,"depth":28,"description":"Ocho plantas y cubierta técnica","category":"Comercio y oficinas"},
+  "train_station": {"name":"Estación de tren","width":76,"depth":48,"description":"Edificio de viajeros, andenes, vías y locomotora decorativa","category":"Transporte urbano"},
+  "bus_station": {"name":"Estación de autobuses","width":52,"depth":40,"description":"Dársenas, marquesinas y autobuses","category":"Transporte urbano"},
+  "tram_depot": {"name":"Cochera de tranvías","width":48,"depth":36,"description":"Nave de mantenimiento y vías","category":"Transporte urbano"},
+  "textile_mill": {"name":"Fábrica textil","width":64,"depth":44,"description":"Naves de producción, dientes de sierra y chimenea","category":"Industria y logística"},
+  "power_station": {"name":"Central eléctrica","width":64,"depth":48,"description":"Sala de máquinas, calderas y subestación","category":"Infraestructuras urbanas"},
+  "waterworks": {"name":"Planta de agua","width":56,"depth":44,"description":"Depósitos de tratamiento y sala de bombeo","category":"Infraestructuras urbanas"},
+  "water_tower": {"name":"Torre de agua","width":24,"depth":24,"description":"Depósito elevado con soportes y escalera","category":"Infraestructuras urbanas"}
 } as const;
 export type CityKind=keyof typeof CITY_BUILDINGS;
 export const CITY_KINDS=Object.keys(CITY_BUILDINGS) as CityKind[];
