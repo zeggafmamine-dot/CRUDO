@@ -4,7 +4,7 @@ import {intersections,pipeBlocked,type Crossing} from "../construction/pipes.ts"
 import {planPipeline,type CrossingChoice} from "../construction/pipeline-plan.ts";
 import {createBuilding,canUpgradeBuilding,upgradeBuilding,toggleBuilding,drainStorage,normalizePipeLevel} from "../construction/operations.ts";
 import {FlowSolver,DAYS_PER_SECOND,type Reading} from "../construction/flow.ts";
-import {canRoad,type Road,type RoadKind} from "../construction/roads.ts";
+import {planRoadPlacement,type Road,type RoadKind} from "../construction/roads.ts";
 
 export type ConnectResult={status:"ready";pipe:Pipe;updated:Pipe[]}|{status:"cancelled"}|{status:"invalid";message:string};
 export type UndoResult={removed:Entity;updated:Pipe[]};
@@ -64,8 +64,9 @@ export class IndustrialSimulation {
   if(!e)return null;this.state.push(e);this.changed();return e;
  }
  buildRoad(roadType:RoadKind,from:Point,to:Point):Road|null{
-  if(this.connecting||!canRoad(this.state,roadType,from,to))return null;
-  const road:Road={id:this.nextId(),kind:"road",roadType,from:{...from},to:{...to}};
+  if(this.connecting)return null;
+  const plan=planRoadPlacement(this.state,roadType,from,to);if(plan.status!=="ready")return null;
+  const road:Road={id:this.nextId(),kind:"road",roadType,from:plan.from,to:plan.to};
   this.state.push(road);this.changed();return road;
  }
  canUpgrade(id:string){const e=this.get(id);return !!e&&isBuilding(e)&&canUpgradeBuilding(this.state,e);}
