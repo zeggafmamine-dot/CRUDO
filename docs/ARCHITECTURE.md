@@ -42,3 +42,8 @@ Ejecución exitosa https://github.com/zeggafmamine-dot/CRUDO/actions/runs/467178
 - `advance(days)` allows deterministic headless time progression; `tick(timestamp, suspended)` preserves the existing browser pacing, pause and elapsed-time cap. A snapshot can be copied/restored for independent experiments; the UI continues to retain session entities as before.
 - The 3D scene calls simulation actions and synchronizes meshes/indicators only. Stale asynchronous crossing plans are rejected when state changes. Unit tests cover complete industrial loops, snapshots, timing and crossings.
 - Terrain still uses the shared map sampler: simultaneous simulations on different terrain maps require future terrain-instance isolation. Persistent save integration and AI training are not part of this phase.
+
+## Optimization phase 5 — flow topology reuse
+- `construction/flow-network.ts` caches ordered graph adjacency and numeric segment IDs. Per-tick capacities and flows use reusable Float64Array buffers; pipe geometry is compared before reuse, including in-place coordinate and junction edits.
+- `FlowSolver` is persistent per IndustrialSimulation; operating state, stock and pipe levels are recalculated each step without rebuilding unchanged topology. The one-off `simulate` API remains compatible. Allocation order, BFS routing, full-tank overflow, shared bidirectional capacity and zero-time semantics are unchanged.
+- Regression tests compare reused vs fresh topology across 200 steps, edits and operating changes. Run `node --experimental-strip-types scripts/benchmark-flow.mjs` for a 2,000-entity / 200-step comparison against fresh topology using the same solver; timing is diagnostic, not a CI pass/fail threshold or GPU FPS measurement.

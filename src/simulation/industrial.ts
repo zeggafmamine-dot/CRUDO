@@ -3,7 +3,7 @@ import {type BuildingKind,normalizeLevel} from "../construction/buildings.ts";
 import {intersections,pipeBlocked,type Crossing} from "../construction/pipes.ts";
 import {planPipeline,type CrossingChoice} from "../construction/pipeline-plan.ts";
 import {createBuilding,canUpgradeBuilding,upgradeBuilding,toggleBuilding,drainStorage,normalizePipeLevel} from "../construction/operations.ts";
-import {simulate,DAYS_PER_SECOND,type Reading} from "../construction/flow.ts";
+import {FlowSolver,DAYS_PER_SECOND,type Reading} from "../construction/flow.ts";
 
 export type ConnectResult={status:"ready";pipe:Pipe;updated:Pipe[]}|{status:"cancelled"}|{status:"invalid";message:string};
 export type UndoResult={removed:Entity;updated:Pipe[]};
@@ -20,6 +20,7 @@ export class IndustrialSimulation {
  private elapsedDays=0;
  private timeSpeed=1;
  private readings=new Map<string,Reading>();
+ private readonly flow=new FlowSolver();
  constructor(entities:Entity[]=[],day=0,speed=1){
   // Keep the existing session entity references for the browser adapter.
   // Use snapshot()/restore() for isolated copies and headless experiments.
@@ -31,6 +32,7 @@ export class IndustrialSimulation {
  get day(){return this.elapsedDays;}
  get speed(){return this.timeSpeed;}
  get pendingCrossing(){return this.connecting;}
+ get flowTopologyBuilds(){return this.flow.topologyBuilds;}
  get(id:string|null){return this.state.find(e=>e.id===id);}
  reading(id:string){return this.readings.get(id)??null;}
  buildings(){return this.state.filter((e):e is Building=>e.kind!=="pipeline");}
@@ -38,14 +40,14 @@ export class IndustrialSimulation {
  snapshot():IndustrialSnapshot{return {day:this.day,speed:this.speed,entities:structuredClone(this.state)};}
  static restore(snapshot:IndustrialSnapshot){return new IndustrialSimulation(structuredClone(snapshot.entities),snapshot.day,snapshot.speed);}
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.get(id));return id;}
- private refresh(){this.readings=simulate(this.state,0);}
+ private refresh(){this.readings=this.flow.solve(this.state,0);}
  private changed(){this.revision++;this.refresh();}
  setSpeed(speed:number){this.timeSpeed=[0,1,4].includes(speed)?speed:1;}
  /** Deterministic simulated days, independent of render speed or real time. */
  advance(days:number){
   days=Number.isFinite(days)?Math.max(0,days):0;
   if(this.connecting)return;
-  this.elapsedDays+=days;this.readings=simulate(this.state,days);
+  this.elapsedDays+=days;this.readings=this.flow.solve(this.state,days);
  }
  /** Optional real-time adapter, driven by timestamps supplied by the caller. */
  tick(now:number,suspended=false):boolean{

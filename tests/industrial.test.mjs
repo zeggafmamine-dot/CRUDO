@@ -58,3 +58,17 @@ test("concurrent state mutation cancels a stale crossing plan",async()=>{
  const result=await sim.connect(p(0,-40),p(0,40),1,async()=>{sim.remove(old.pipe.id);return "join";});
  assert.equal(result.status,"cancelled");assert.equal(sim.entities.length,0);assert.equal(sim.pendingCrossing,false);
 });
+
+test("industrial simulation reuses topology between ticks and updates it on construction",async()=>{
+ const sim=new IndustrialSimulation();
+ assert.equal(sim.flowTopologyBuilds,1);
+ const well=sim.build("well",p(0),1),tank=sim.build("storage",p(40),2);
+ assert.ok(well&&tank);
+ assert.equal(sim.flowTopologyBuilds,1);
+ const result=await sim.connect(well.at,tank.at,1);
+ assert.equal(result.status,"ready");assert.equal(sim.flowTopologyBuilds,2);
+ for(let i=0;i<100;i++)sim.advance(1/16);
+ sim.toggle(well.id);sim.drain(tank.id);sim.setPipeLevel(result.pipe.id,2);
+ assert.equal(sim.flowTopologyBuilds,2);
+ sim.undoLast();assert.equal(sim.flowTopologyBuilds,3);
+});
