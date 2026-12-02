@@ -14,6 +14,8 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-terrain-material","splat-pbr-3");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  const canvas=page.locator("#sandboxCanvas");
+ await expect(canvas).toHaveAttribute("data-exterior-meshes","8");
+ await expect(canvas).toHaveAttribute("data-exterior-source","procedural");
  const distance=async()=>Number(await canvas.getAttribute("data-camera-distance"));
  await expect.poll(distance).toBeGreaterThan(0);
  const initialDistance=await distance();
@@ -23,6 +25,13 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect.poll(distance).toBeLessThan(initialDistance*.90);
  await page.mouse.wheel(0,120);
  await expect.poll(distance).toBeGreaterThan(initialDistance*.97);
+ // Rotate aggressively toward the horizon; camera must remain above the surface.
+ await page.mouse.move(zoomBox.x+zoomBox.width*.5,zoomBox.y+zoomBox.height*.5);
+ await page.mouse.down({button:"right"});
+ await page.mouse.move(zoomBox.x+zoomBox.width*.5,zoomBox.y+zoomBox.height*.12,{steps:10});
+ await page.mouse.up({button:"right"});
+ await expect.poll(async()=>Number(await canvas.getAttribute("data-camera-polar"))).toBeLessThanOrEqual(70.01);
+ await expect.poll(async()=>Number(await canvas.getAttribute("data-camera-clearance"))).toBeGreaterThanOrEqual(7.99);
  await page.locator("#sandboxResetCamera").click();
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","true");
  await page.locator("#sandboxGrid").click();await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");

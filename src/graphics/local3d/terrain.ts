@@ -3,6 +3,7 @@ import {realMap} from "../../construction/real-map.js";
 import {HALF,GRID,TILE,vertexHeight,surface,noise} from "../../construction/terrain.ts";
 import {terrainWeights} from "./terrain-palette.ts";
 import {createGroundMaterial} from "./terrain-material.ts";
+import {createExterior} from "./terrain-exterior.ts";
 // Fixed visual resolution: geometry is created once, never changed by zoom or pan.
 export const TERRAIN_STEP=8;
 export function createTerrain(onReady:()=>void=()=>{}){
@@ -36,6 +37,7 @@ export function createTerrain(onReady:()=>void=()=>{}){
   const tile=build(x,z,TERRAIN_STEP);
   regions.push({x,z,...tile});group.add(tile.mesh);grid.add(tile.lines);tiles.push(tile.mesh);
  }
+ const exterior=createExterior(material);group.add(exterior.group);
  function refine(x:number,z:number){
   if(realMap.height)return null;
   const t=regions.find(t=>x>=t.x&&x<=t.x+TILE&&z>=t.z&&z<=t.z+TILE);
@@ -47,7 +49,7 @@ export function createTerrain(onReady:()=>void=()=>{}){
  }
  function release(){
   for(const t of regions){t.mesh.geometry.dispose();t.lines.geometry.dispose();}
-  ground.dispose();gridMaterial.dispose();
+  exterior.release();ground.dispose();gridMaterial.dispose();
  }
- grid.visible=false;return {group,grid,tiles,refine,release,get loadedTextures(){return ground.loaded;}};
+ grid.visible=false;return {group,grid,tiles,refine,release,exteriorMeshes:exterior.group.children.length,get loadedTextures(){return ground.loaded;}};
 }

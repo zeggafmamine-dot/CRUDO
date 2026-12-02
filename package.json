@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "prebuild": "node scripts/cache-ground.mjs && node scripts/cache-baku.mjs",
-    "predev": "node scripts/cache-ground.mjs && node scripts/cache-baku.mjs",
+    "prebuild": "node scripts/cache-ground.mjs && node scripts/cache-baku.mjs && node scripts/cache-surroundings.mjs",
+    "predev": "node scripts/cache-ground.mjs && node scripts/cache-baku.mjs && node scripts/cache-surroundings.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",

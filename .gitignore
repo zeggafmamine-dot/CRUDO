@@ -12,3 +12,5 @@ dist/
 
 /public/maps/baku/tiles/
 /public/textures/polyhaven/
+
+/public/maps/*/surroundings/
