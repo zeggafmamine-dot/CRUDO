@@ -15,6 +15,7 @@ import {SandboxPicking} from "./picking.ts";
 import {ROAD_SPECS,isRoadTool,roadPoint,planRoadPlacement,roadLength,type RoadKind,type Road} from "../../construction/roads.ts";
 import {roadNetwork} from "../../construction/road-network.ts";
 import {roadModel} from "./models/roads.ts";
+import {newYorkLayout} from "../../construction/newyork-layout.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
@@ -44,12 +45,12 @@ export class IndustrialSandbox {
   this.view=new SandboxCamera(canvas,()=>{this.dirty=true;});
   this.picker=new SandboxPicking(canvas,this.camera,this.terrain,this.objects);
   canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
-  canvas.dataset.atmosphere="clear-horizon";
+  canvas.dataset.atmosphere="clear-horizon";canvas.dataset.elevationSource=realMap.height?"geographic":"procedural";
   canvas.dataset.exteriorMeshes=String(this.terrain.exteriorMeshes);canvas.dataset.exteriorSource=realMap.height&&realMap.surroundings?"geographic":"procedural";canvas.dataset.terrainMaterial="splat-pbr-3";canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.marker.renderOrder=10;this.marker.position.y=.08;this.marker.visible=false;
   this.scene.add(this.objects,this.marker);for(const e of entities)if(e.kind!=="road")this.addMesh(e);this.rebuildRoadNetwork();
-  this.view.initialize();
+  this.view.initialize();if(realMap.id==="newyork")this.view.cityOverview();
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
   canvas.title=realMap.height?realMap.attribution:SANDBOX_MAPS[realMap.id].title+" · Terreno sintético de respaldo: datos reales no disponibles";
@@ -57,9 +58,9 @@ export class IndustrialSandbox {
   credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
   this.syncReadings();this.frame=requestAnimationFrame(this.loop);this.report("Selecciona una herramienta y haz clic en el terreno.");
  }
- static async create(canvas:HTMLCanvasElement,entities:Entity[],changed:(entities:Entity[],message:string)=>void,mapId:SandboxMapId="oilcreek",signal?:AbortSignal,inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void=()=>{},crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">=async()=>"cancel"){
+ static async create(canvas:HTMLCanvasElement,entities:Entity[]|undefined,changed:(entities:Entity[],message:string)=>void,mapId:SandboxMapId="oilcreek",signal?:AbortSignal,inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void=()=>{},crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">=async()=>"cancel"){
   const renderer=new THREE.WebGPURenderer({canvas,antialias:true,alpha:false,forceWebGL:new URLSearchParams(location.search).get("gpu")==="webgl"});
-  try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities,changed,inspected,crossing);}
+  try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities??(mapId==="newyork"?newYorkLayout():[]),changed,inspected,crossing);}
   catch(e){renderer.dispose();throw e;}
  }
  private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.view.resize(w,h);this.renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}

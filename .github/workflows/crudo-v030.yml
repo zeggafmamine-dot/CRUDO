@@ -67,7 +67,7 @@ jobs:
         if: github.ref == 'refs/heads/develop/v0.3.0' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !inputs.deploy
         uses: actions/checkout@v4
         with:
-          ref: '5ecc41f0d51d5f0f0202af33ee038517707631eb'
+          ref: 'd1bf4a1b61b061bb5aa3ac29d3a7d9e1c3c28278'
           path: atlas-preview-source
           persist-credentials: false
       - uses: actions/setup-python@v5

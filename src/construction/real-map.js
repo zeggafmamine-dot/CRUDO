@@ -6,7 +6,8 @@ export const SANDBOX_MAPS={
  oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Hierba / tierra / roca"},
  permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Suelo árido / tierra / roca"},
  santapaula:{title:"Santa Paula · California",lat:34.43,lon:-119.07,material:"Hierba seca / suelo árido / roca"},
- baku:{title:"Balakhani · Bakú, Azerbaiyán",lat:40.465833,lon:49.921111,material:"Suelo árido / tierra / roca"}
+ baku:{title:"Balakhani · Bakú, Azerbaiyán",lat:40.465833,lon:49.921111,material:"Suelo árido / tierra / roca"},
+ newyork:{title:"Nueva York · Queens",lat:40.7333,lon:-73.8667,material:"Hierba / tierra / roca"}
 };
 const px=x=>(x/W+.5)*N,py=y=>(.5-y/W)*N;
 const attribution=id=>SANDBOX_MAPS[id].title+" · Relieve: "+(id==="baku"?"Mapzen / AWS Terrain Tiles (fuentes globales; ver atribución)":"USGS 3DEP / Mapzen / AWS Terrain Tiles");
@@ -51,7 +52,7 @@ async function getElevation(id){
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
   const path=Z+"/"+x+"/"+y+".png";
   const remote=()=>image("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+path);
-  const local=id==="baku"?image(new URL("maps/baku/tiles/"+path,document.baseURI).href).catch(remote):remote();
+  const local=(id==="baku"||id==="newyork")?image(new URL("maps/"+id+"/tiles/"+path,document.baseURI).href).catch(remote):remote();
   jobs.push(local.then(img=>{if(img.width!==256||img.height!==256)throw Error("Tesela DEM inválida");ctx.drawImage(img,(x-x0)*256,(y-y0)*256);}));
  }
  await Promise.all(jobs);

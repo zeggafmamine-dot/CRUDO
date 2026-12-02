@@ -13,7 +13,7 @@ import {realMap,SANDBOX_MAPS} from "../src/construction/real-map.js";
 test("Santa Paula fallback is distinct, mountainous and finite",()=>{
  const old=realMap.id;
  try{
-  assert.equal(Object.keys(SANDBOX_MAPS).length,4);
+  assert.equal(Object.keys(SANDBOX_MAPS).length,5);
   realMap.id="santapaula";
   let min=Infinity,max=-Infinity;
   for(let x=-1440;x<=1440;x+=80)for(let z=-1440;z<=1440;z+=80){const y=vertexHeight(x,z);assert.ok(Number.isFinite(y));min=Math.min(min,y);max=Math.max(max,y);}

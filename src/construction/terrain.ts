@@ -55,6 +55,7 @@ export function vertexHeight(x:number,z:number):number{
   if(x>=-HALF&&x<=HALF&&z>=-HALF&&z<=HALF&&x%GRID===0&&z%GRID===0){const i=(z+HALF)/GRID*N+(x+HALF)/GRID;if(Number.isNaN(mountainCache[i]))mountainCache[i]=mountainHeight(x,z);return mountainCache[i];}
   return mountainHeight(x,z);
  }
+ if(realMap.id==="newyork")return 7*fbm(x,z,650,3,SEED+701)+2*fbm(x,z,260,3,SEED+709)+1.2*fbm(x,z,100,2,SEED+719);
  if(realMap.id==="baku"){
   const ridge=smooth(180,1050,Math.abs(x+120*Math.sin(z/450)));
   return 18*fbm(x,z,650,3,SEED+601)+ridge*(35+35*fbm(x,z,260,3,SEED+617))+4*fbm(x,z,95,3,SEED+631);
