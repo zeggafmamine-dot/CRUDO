@@ -56,7 +56,7 @@ export class SandboxCamera {
   const lifted=(moved||clamped||zoomed)?this.protect():false;
   return moved||clamped||zoomed||lifted;
  }
- cityOverview(){this.stopMotion();this.camera.position.set(660,870,780);this.controls.target.set(0,heightAt(0,0),0);this.controls.update();this.protect();}
+ cityOverview(){this.stopMotion();this.camera.position.set(840,1160,980);this.controls.target.set(0,heightAt(0,0),0);this.controls.update();this.protect();}
  private stopMotion(){this.cancelZoom();const damping=this.controls.enableDamping;this.controls.enableDamping=false;this.controls.update();this.controls.enableDamping=damping;}
  overview(){this.stopMotion();this.camera.position.set(2175,2850,2400);this.controls.target.set(0,0,0);this.controls.update();this.protect();}
  reset(){if(realMap.id==="newyork"){this.cityOverview();return;}this.stopMotion();if(realMap.id==="santapaula")this.camera.position.set(350,Math.max(500,heightAt(350,420)+180),420);else this.camera.position.set(150,160,180);this.controls.target.set(0,0,0);this.controls.update();this.protect();}

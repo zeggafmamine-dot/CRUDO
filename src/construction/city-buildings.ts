@@ -165,7 +165,8 @@ export const CITY_BUILDINGS={
   "textile_mill": {"name":"Fábrica textil","width":64,"depth":44,"description":"Naves de producción, dientes de sierra y chimenea","category":"Industria y logística"},
   "power_station": {"name":"Central eléctrica","width":64,"depth":48,"description":"Sala de máquinas, calderas y subestación","category":"Infraestructuras urbanas"},
   "waterworks": {"name":"Planta de agua","width":56,"depth":44,"description":"Depósitos de tratamiento y sala de bombeo","category":"Infraestructuras urbanas"},
-  "water_tower": {"name":"Torre de agua","width":24,"depth":24,"description":"Depósito elevado con soportes y escalera","category":"Infraestructuras urbanas"}
+  "water_tower": {"name":"Torre de agua","width":24,"depth":24,"description":"Depósito elevado con soportes y escalera","category":"Infraestructuras urbanas"},
+  "urban_park": {"name":"Parque urbano","width":68,"depth":56,"description":"Jardines, árboles, caminos, bancos y fuente","category":"Espacios públicos"}
 } as const;
 export type CityKind=keyof typeof CITY_BUILDINGS;
 export const CITY_KINDS=Object.keys(CITY_BUILDINGS) as CityKind[];
