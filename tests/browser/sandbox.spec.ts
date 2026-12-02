@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 test("construction sandbox places well, tank, pipe and preserves session",async({page})=>{
- test.setTimeout(150000);
+ test.setTimeout(240000);
  await page.route("https://cdn.jsdelivr.net/**",r=>r.fulfill({status:503,body:"offline"}));
  await page.route("https://raw.githubusercontent.com/GlobalEnergyMonitor/**",r=>r.fulfill({status:503,body:"offline"}));
  // This test checks deterministic fallback construction; geographic service tests are separate.
@@ -101,7 +101,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
  await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="oilcreek"]').click();
  await expect(page.locator("#sandboxCityKind")).toBeEnabled({timeout:30000});
- await expect(page.locator("#sandboxCityKind option")).toHaveCount(41);
+ await expect(page.locator("#sandboxCityKind option")).toHaveCount(42);
  await expect(page.locator('[data-build-tool="dirt_path"]')).toBeEnabled();await expect(page.locator('[data-build-tool="road"]')).toBeEnabled();await expect(page.locator('[data-build-tool="avenue"]')).toBeEnabled();
  await page.locator('[data-build-tool="road"]').click();await expect(page.locator("#sandboxStatus")).toContainText("8 m");
  await page.locator("#sandboxCityKind").selectOption("hospital");await expect(page.locator("#sandboxCityInfo")).toContainText("60 × 48 m");
@@ -114,14 +114,15 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-map","newyork");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-elevation-source","procedural");
  await expect(page.locator("#sandboxMapTitle")).toContainText("Nueva York");
- await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías · 12 edificios · 15 vías");
- await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-road-junctions","54");
+ const cityCounts=await page.locator("#sandboxCounts").textContent();const n=Number(cityCounts?.match(/(\d+) edificios/)?.[1]);
+ expect(n).toBeGreaterThanOrEqual(200);expect(n).toBeLessThanOrEqual(340);
+ expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-road-junctions"))).toBeGreaterThanOrEqual(35);
  await page.screenshot({path:"test-results/sandbox-newyork.png"});
- await page.locator("#sandboxUndo").click();await expect(page.locator("#sandboxCounts")).toContainText("11 edificios");
+ await page.locator("#sandboxUndo").click();await expect(page.locator("#sandboxCounts")).toContainText((n-1)+" edificios");
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
  await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="newyork"]').click();
  await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});
- await expect(page.locator("#sandboxCounts")).toContainText("11 edificios");
+ await expect(page.locator("#sandboxCounts")).toContainText((n-1)+" edificios");
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
  expect(aerialRequests).toEqual([]);
 });

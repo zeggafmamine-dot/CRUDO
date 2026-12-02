@@ -1,39 +1,140 @@
 import {canPlace,snap,type Entity,type Building,type Point} from "./sandbox.ts";
 import {buildingSpec,type CityKind} from "./buildings.ts";
-import type {Road} from "./roads.ts";
+import {planRoadPlacement,roadLength,type Road} from "./roads.ts";
+import {project} from "./pipes.ts";
 
-/** Fictional, early urban layout. Actual terrain, invented streets and civic locations. */
-export const CITY_X=[-480,-288,-96,96,288,480] as const;
-export const CITY_Z=[-384,-288,-192,-96,0,96,192,288,384] as const;
-const CIVIC_BUILDINGS:readonly CityKind[]=["town_hall","school","fire_station","hospital","police_station","library","post_office","bank","market_hall","university","school","fire_station"];
+/** A fictional city, with distinct districts and varied block sizes.
+ * Actual elevation is never flattened to match a street plan. */
+const ROW_Z=[-536,-376,-232,-72,88,232,392,536] as const;
+const ROW_X:readonly (readonly number[])[]=[
+ [-480,-288,-96,80,256,448],
+ [-640,-480,-224,80,352,640],
+ [-640,-400,-128,80,256,480,640],
+ [-640,-480,-224,80,352,640],
+ [-640,-400,-128,80,256,480,640],
+ [-640,-480,-224,80,352,640],
+ [-480,-288,-96,80,256,448]
+];
+type Lot={id:number;minX:number;maxX:number;minZ:number;maxZ:number;x:number;z:number};
+const pt=(x:number,z:number):Point=>({x,z});
+const LOW:readonly CityKind[]=["cottage","bungalow","brick_house","duplex","rowhouses","villa","brick_house","duplex","cottage"];
+const MID:readonly CityKind[]=["rowhouses","flats3","brick_house","flats4","duplex","shops","flats5","flats3"];
+const CENTRE:readonly CityKind[]=["flats4","flats5","office_block","shops","flats6","hotel","rowhouses","flats3","tower8","flats5","flats4","tower12"];
+const CIVIC:readonly [CityKind,number,number][]=[
+ ["town_hall",0,0],["school",-420,-260],["fire_station",390,200],["hospital",400,-260],["police_station",-220,40],
+ ["library",120,-140],["post_office",-120,220],["bank",220,40],["market_hall",-360,200],["university",160,-420],
+ ["school",390,380],["fire_station",-480,340],["church",-320,-80],["museum",200,80],["theatre",-100,-200],
+ ["train_station",-480,450],["bus_station",480,-380],["hotel",200,-80],["textile_mill",500,440],["water_tower",-500,-400]
+];
+const PARKS=[pt(-340,-410),pt(210,-150),pt(-340,150),pt(420,420)];
+const MAX_BUILDINGS=340;
+function random(seed:number){let n=seed|0;return ()=>{n=Math.imul(n,1664525)+1013904223|0;return (n>>>0)/4294967296;};}
+function near(a:Point,b:Point){return Math.hypot(a.x-b.x,a.z-b.z);}
 export function newYorkLayout():Entity[]{
- const entities:Entity[]=[];
- // Build the complete street grid first, then reserve building plots in its blocks.
- for(const x of CITY_X)entities.push({id:"ny-ns-"+x,kind:"road",roadType:"dirt_path",from:{x,z:CITY_Z[0]},to:{x,z:CITY_Z[CITY_Z.length-1]}} satisfies Road);
- for(const z of CITY_Z)entities.push({id:"ny-ew-"+z,kind:"road",roadType:"dirt_path",from:{x:CITY_X[0],z},to:{x:CITY_X[CITY_X.length-1],z}} satisfies Road);
- const lots:{x:number;z:number;minX:number;maxX:number;minZ:number;maxZ:number}[]=[];
- for(let i=0;i<CITY_X.length-1;i++)for(let j=0;j<CITY_Z.length-1;j++){
-  const minX=CITY_X[i],maxX=CITY_X[i+1],minZ=CITY_Z[j],maxZ=CITY_Z[j+1];
-  lots.push({x:(minX+maxX)/2,z:(minZ+maxZ)/2,minX,maxX,minZ,maxZ});
+ const entities:Entity[]=[],lots:Lot[]=[],roads:Road[]=[];
+ let roadId=0,buildingId=0;
+ const addRoad=(from:Point,to:Point)=>{
+  const plan=planRoadPlacement(entities,"dirt_path",from,to);if(plan.status!=="ready")return;
+  const r:Road={id:"ny-street-"+(++roadId),kind:"road",roadType:"dirt_path",from:plan.from,to:plan.to};
+  roads.push(r);entities.push(r);
+ };
+ // Stagger the north-south streets at district boundaries; main axes
+ // are continuous, side streets form T-junctions rather than a universal grid.
+ for(let i=0;i<ROW_Z.length;i++){
+  const adjacent=[...(ROW_X[i-1]??[]),...(ROW_X[i]??[])];
+  addRoad(pt(Math.min(...adjacent),ROW_Z[i]),pt(Math.max(...adjacent),ROW_Z[i]));
  }
- lots.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)||a.x-b.x||a.z-b.z);
- const used=new Set<number>();
- for(let i=0;i<CIVIC_BUILDINGS.length;i++){
-  const kind=CIVIC_BUILDINGS[i],spec=buildingSpec(kind);
-  // Try near the street, then neighbouring positions; don't flatten the real DEM.
-  let found:Point|null=null,chosen=-1;
-  for(let j=0;j<lots.length&&!found;j++){
-   if(used.has(j))continue;const l=lots[j];
-   for(const z of [l.maxZ-spec.depth/2-8,l.z,l.minZ+spec.depth/2+8]){
-    for(const x of [l.x,l.x-32,l.x+32]){
-     const p=snap({x,z});
-     if(p.x-spec.width/2<l.minX+5||p.x+spec.width/2>l.maxX-5||p.z-spec.depth/2<l.minZ+5||p.z+spec.depth/2>l.maxZ-5)continue;
-     if(canPlace(entities,kind,p,1)){found=p;chosen=j;break;}
-    }
-    if(found)break;
+ const vertical=new Map<number,[number,number][]>();
+ for(let i=0;i<ROW_X.length;i++){
+  const xs=ROW_X[i],z0=ROW_Z[i],z1=ROW_Z[i+1];
+  for(const x of xs){const spans=vertical.get(x)??[];const last=spans.at(-1);if(last&&last[1]===z0)last[1]=z1;else spans.push([z0,z1]);vertical.set(x,spans);}
+  for(let j=0;j<xs.length-1;j++)lots.push({id:lots.length,minX:xs[j],maxX:xs[j+1],minZ:z0,maxZ:z1,x:(xs[j]+xs[j+1])/2,z:(z0+z1)/2});
+ }
+ for(const [x,spans] of vertical)for(const [a,b] of spans)addRoad(pt(x,a),pt(x,b));
+ // Irregular outer streets, with bends and diagonal approaches.
+ const perimeter=[
+  [pt(-480,-536),pt(-640,-376)], [pt(-640,-376),pt(-840,-252)], [pt(-840,-252),pt(-920,-40)],
+  [pt(-920,-40),pt(-864,180)],[pt(-864,180),pt(-640,232)],[pt(-640,392),pt(-480,536)],
+  [pt(-640,-72),pt(-920,-40)],[pt(-640,88),pt(-864,180)],
+  [pt(448,-536),pt(640,-376)],[pt(640,-376),pt(836,-232)],[pt(836,-232),pt(920,24)],
+  [pt(920,24),pt(848,272)],[pt(848,272),pt(640,392)],[pt(640,392),pt(448,536)],
+  [pt(640,-72),pt(920,24)],[pt(640,232),pt(848,272)]
+ ] as const;
+ for(const [from,to] of perimeter)addRoad(from,to);
+ const parkLots=new Set<number>();
+ function place(kind:CityKind,point:Point,lot?:Lot):boolean{
+  if(buildingId>=MAX_BUILDINGS)return false;
+  const p=snap(point),spec=buildingSpec(kind);
+  if(lot&&(p.x-spec.width/2<lot.minX+6||p.x+spec.width/2>lot.maxX-6||p.z-spec.depth/2<lot.minZ+6||p.z+spec.depth/2>lot.maxZ-6))return false;
+  if(!canPlace(entities,kind,p,1))return false;
+  const b:Building={id:"ny-building-"+(++buildingId),kind,at:p,level:1,running:true,stock:0};entities.push(b);return true;
+ }
+ function tryLot(kind:CityKind,lot:Lot){
+  const s=buildingSpec(kind);
+  for(const z of [lot.maxZ-s.depth/2-12,lot.minZ+s.depth/2+12,lot.z,lot.z-20,lot.z+20])
+   for(const x of [lot.x,lot.x-40,lot.x+40,lot.minX+s.width/2+12,lot.maxX-s.width/2-12])
+    if(place(kind,pt(x,z),lot))return true;
+  return false;
+ }
+ // Public gardens reserve whole blocks, so there is breathing space between dense areas.
+ for(const target of PARKS){
+  const ordered=lots.slice().sort((a,b)=>near(a,target)-near(b,target)||a.id-b.id);
+  for(const lot of ordered){if(parkLots.has(lot.id))continue;
+   if(place("urban_park",lot,lot)||tryLot("urban_park",lot)){parkLots.add(lot.id);break;}
+  }
+ }
+ // Public buildings and services are allocated before ordinary housing.
+ for(const [kind,x,z] of CIVIC){
+  for(const lot of lots.slice().sort((a,b)=>near(a,pt(x,z))-near(b,pt(x,z))||a.id-b.id)){
+   if(!parkLots.has(lot.id)&&tryLot(kind,lot))break;
+  }
+ }
+ // Frontage lots: irregular plot widths, staggered building setbacks, mixed heights.
+ // Two passes visit every neighbourhood before allocating the remaining budget.
+ const rng=random(0x4e595443);
+ const queues:{lot:Lot;kind:CityKind;p:Point}[][]=[];
+ for(const lot of lots){
+  if(parkLots.has(lot.id))continue;
+  const radius=Math.hypot(lot.x,lot.z),palette=radius<310?CENTRE:radius<525?MID:LOW;
+  const queue:{lot:Lot;kind:CityKind;p:Point}[]=[];
+  for(const side of [-1,1]){
+   let x=lot.minX+10+Math.floor(rng()*3)*4;
+   while(x<lot.maxX-18){
+    const kind=palette[Math.floor(rng()*palette.length)],s=buildingSpec(kind);
+    const center=x+s.width/2,offset=8+Math.floor(rng()*3)*4;
+    if(x+s.width>lot.maxX-9)break;
+    const z=side<0?lot.minZ+s.depth/2+offset:lot.maxZ-s.depth/2-offset;
+    queue.push({lot,kind,p:pt(center,z)});
+    x+=s.width+6+Math.floor(rng()*3)*4;
    }
   }
-  if(found){used.add(chosen);const b:Building={id:"ny-civic-"+i,kind,at:found,level:1,running:true,stock:0};entities.push(b);}
+  queues.push(queue);
+ }
+ for(let i=0;i<Math.max(0,...queues.map(q=>q.length))&&buildingId<MAX_BUILDINGS-30;i++){
+  for(const queue of queues){const item=queue[i];if(!item)continue;
+   if(!place(item.kind,item.p,item.lot)){
+    // Smaller houses fill difficult terrain without changing the DEM.
+    place("brick_house",item.p,item.lot)||place("cottage",item.p,item.lot);
+   }
+   if(buildingId>=MAX_BUILDINGS-30)break;
+  }
+ }
+ // Suburban houses line the irregular outer roads. They remain axis-aligned
+ // to the construction grid and are never placed through a road or other plot.
+ const outer=roads.filter(r=>Math.max(Math.abs(r.from.x),Math.abs(r.to.x))>=830);
+ for(const r of outer){
+  const length=roadLength(r),dx=(r.to.x-r.from.x)/length,dz=(r.to.z-r.from.z)/length;
+  for(let u=28;u<length-24&&buildingId<MAX_BUILDINGS;u+=28){
+   const kind=LOW[Math.floor(rng()*LOW.length)],s=buildingSpec(kind);
+   const p={x:r.from.x+dx*u,z:r.from.z+dz*u};
+   const distance=2+Math.abs(dz)*s.width/2+Math.abs(dx)*s.depth/2+8;
+   for(const sign of [-1,1]){
+    const q={x:p.x-dz*distance*sign,z:p.z+dx*distance*sign};
+    if(Math.abs(q.x)<675)continue;
+    if(project(q,r.from,r.to).distance<distance-1)continue;
+    if(place(kind,q))break;
+   }
+  }
  }
  return entities;
 }

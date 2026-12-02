@@ -6,17 +6,22 @@ import {canPlace,isBuilding} from "../src/construction/sandbox.ts";
 import {planRoadNetwork} from "../src/construction/road-network.ts";
 import {TERRAIN_LAYERS} from "../src/graphics/local3d/terrain-palette.ts";
 import {IndustrialSimulation} from "../src/simulation/industrial.ts";
-test("Queens DEM extent, textured terrain and fictional editable grid",()=>{
+test("Queens DEM extent, varied neighbourhoods and hundreds of editable urban plots",()=>{
  const old={...realMap};try{
   realMap.id="newyork";realMap.height=null;realMap.surroundings=null;
   assert.equal(SANDBOX_MAPS.newyork.title,"Nueva York · Queens");
   const e=elevationExtent("newyork");assert.equal(e.zoom,14);assert.ok(e.x0<=e.x1&&e.y0<=e.y1);
   assert.equal(TERRAIN_LAYERS.newyork.length,3);
   const city=newYorkLayout(),roads=city.filter(e=>e.kind==="road"),buildings=city.filter(isBuilding);
-  assert.equal(roads.length,15);assert.ok(roads.every(r=>r.roadType==="dirt_path"));assert.equal(planRoadNetwork(roads).junctions.length,54);
-  assert.equal(buildings.length,12);assert.ok(buildings.some(b=>b.kind==="town_hall")&&buildings.some(b=>b.kind==="school")&&buildings.some(b=>b.kind==="fire_station"));
+  console.log("New York procedural city:",roads.length,"roads,",buildings.length,"buildings");
+  assert.ok(roads.length>=35);assert.ok(roads.every(r=>r.roadType==="dirt_path"));
+  assert.ok(roads.some(r=>r.from.x!==r.to.x&&r.from.z!==r.to.z));assert.ok(planRoadNetwork(roads).junctions.length>=35);
+  assert.ok(buildings.length>=200&&buildings.length<=340, "building count "+buildings.length);
+  assert.ok(new Set(buildings.map(b=>b.kind)).size>=20);
+  for(const kind of ["town_hall","school","fire_station","urban_park","cottage","shops"])assert.ok(buildings.some(b=>b.kind===kind),kind);
+  assert.ok(buildings.filter(b=>b.kind==="urban_park").length>=3);
   assert.equal(city[0].kind,"road");assert.deepEqual(newYorkLayout(),city);
   for(const b of buildings)assert.ok(canPlace(city.filter(e=>e.id!==b.id),b.kind,b.at,1),b.id);
-  const sim=new IndustrialSimulation(city);assert.equal(sim.undoLast().removed.id,buildings.at(-1).id);assert.equal(sim.entities.length,26);
+  const sim=new IndustrialSimulation(city);assert.equal(sim.undoLast().removed.id,buildings.at(-1).id);assert.equal(sim.entities.length,city.length-1);
  }finally{Object.assign(realMap,old);}
 });
