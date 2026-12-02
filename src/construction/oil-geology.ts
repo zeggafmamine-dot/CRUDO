@@ -21,7 +21,9 @@ export class OilField{
  readonly thickness=new Uint16Array(GEO_COUNT);
  readonly initial=new Float64Array(GEO_COUNT);
  private remaining=new Float64Array(GEO_COUNT);
- constructor(readonly seed:number){
+ readonly seed:number;
+ constructor(seed:number){
+  this.seed=seed;
   const rng=random(seed),zones=[[-1000,-1000],[0,-1000],[1000,-1000],[-1000,0],[0,0],[1000,0],[-1000,1000],[0,1000],[1000,1000]];
   const depths=[65,210,420,760,1200,1850,2600,3450,4700];
   // Shuffle depth bands so every map has accessible and deeper discoveries.
@@ -54,7 +56,7 @@ export class OilField{
   const survey:WellSurvey={status:"dry",depth,maxDepth,radius,cells:0};
   const cells:OilOffer["cells"]=[];let volume=0;
   if(!pocket)return {survey,volume,cells};
-  if(depth!>maxDepth){survey.status="deep";return {survey,volume,cells};}
+  if(depth!==null&&depth>maxDepth){survey.status="deep";return {survey,volume,cells};}
   const dt=Math.max(0,days);
   const x0=Math.max(0,Math.floor((well.at.x-radius+MAP_HALF)/GEO_CELL)),x1=Math.min(GEO_SIZE-1,Math.floor((well.at.x+radius+MAP_HALF)/GEO_CELL));
   const z0=Math.max(0,Math.floor((well.at.z-radius+MAP_HALF)/GEO_CELL)),z1=Math.min(GEO_SIZE-1,Math.floor((well.at.z+radius+MAP_HALF)/GEO_CELL));

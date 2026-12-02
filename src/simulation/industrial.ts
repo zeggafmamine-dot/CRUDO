@@ -23,7 +23,9 @@ export class IndustrialSimulation {
  private timeSpeed=1;
  private readings=new Map<string,Reading>();
  private readonly flow=new FlowSolver();
- constructor(entities:Entity[]=[],day=0,speed=1,readonly field?:OilField){
+ readonly field?:OilField;
+ constructor(entities:Entity[]=[],day=0,speed=1,field?:OilField){
+  this.field=field;
   // Keep the existing session entity references for the browser adapter.
   // Use snapshot()/restore() for isolated copies and headless experiments.
   this.state=entities.slice();this.serial=entities.length;
