@@ -26,3 +26,8 @@ Ejecución exitosa https://github.com/zeggafmamine-dot/CRUDO/actions/runs/467178
 ## Modularization phase 1 — 3D laboratory
 - `graphics/local3d/camera.ts` owns orbit controls, smooth zoom, camera bounds and views; `scene.ts` owns rendering and input coordination. Fixed terrain resolution is unchanged.
 - `construction/pipeline-plan.ts` prepares join/bridge choices as a transaction without mutating existing pipes. The scene commits the plan only on success and retains UI reporting and mesh updates. Regression tests cover join, bridge and cancellation.
+
+## Modularization phase 2 — industrial models
+- `graphics/local3d/models.ts` is the stable model factory; public exports remain `model`, `setSignal`, `disposeObject`.
+- `graphics/local3d/models/` separates wells, storage, pipelines, shared primitives, signals and resource batching/disposal. Geometry, layouts, materials, dimensions and instancing are unchanged.
+- Model regression tests construct every building and pipe level without a browser/GPU, validate bounds and indicator transitions, and verify instanced pipeline geometry.
