@@ -1,5 +1,5 @@
 import {inside,canPipe,type Building,type Entity,type Pipe,type Point} from "../construction/sandbox.ts";
-import {type BuildingKind,normalizeLevel} from "../construction/buildings.ts";
+import {type BuildingKind,buildingLevel,isOilBuilding} from "../construction/buildings.ts";
 import {intersections,pipeBlocked,type Crossing} from "../construction/pipes.ts";
 import {planPipeline,type CrossingChoice} from "../construction/pipeline-plan.ts";
 import {createBuilding,canUpgradeBuilding,upgradeBuilding,toggleBuilding,drainStorage,normalizePipeLevel} from "../construction/operations.ts";
@@ -59,7 +59,7 @@ export class IndustrialSimulation {
   this.advance(seconds*DAYS_PER_SECOND*this.speed);return true;
  }
  build(kind:BuildingKind,point:Point,level=1):Building|null{
-  const e=createBuilding(this.state,kind,point,normalizeLevel(level),()=>this.nextId());
+  const e=createBuilding(this.state,kind,point,buildingLevel(kind,level),()=>this.nextId());
   if(!e)return null;this.state.push(e);this.changed();return e;
  }
  canUpgrade(id:string){const e=this.get(id);return !!e&&e.kind!=="pipeline"&&canUpgradeBuilding(this.state,e);}
@@ -67,7 +67,7 @@ export class IndustrialSimulation {
   const connected=upgradeBuilding(this.state,e);if(!connected)return null;
   this.changed();return {entity:e,connected};
  }
- toggle(id:string){const e=this.get(id);if(!e||e.kind==="pipeline")return null;
+ toggle(id:string){const e=this.get(id);if(!e||e.kind==="pipeline"||!isOilBuilding(e.kind))return null;
   const running=toggleBuilding(e);this.changed();return running;
  }
  drain(id:string){const e=this.get(id);if(e?.kind!=="storage")return null;

@@ -1,5 +1,5 @@
 import type {Building,Entity,Pipe,Point} from "./sandbox.ts";
-import {buildingSpec} from "./buildings.ts";
+import {buildingSpec,isOilBuilding} from "./buildings.ts";
 import {heightAt} from "./terrain.ts";
 export interface Bridge {at:Point;deck:number;halfWidth:number}
 export interface Crossing {pipeId:string;at:Point;t:number;u:number;raised:boolean}
@@ -52,7 +52,7 @@ export function intersectsBuilding(from:Point,to:Point,b:Building,level=b.level)
  return hi-lo>E;
 }
 export function pipeBlocked(entities:Entity[],from:Point,to:Point){
- return entities.some(e=>e.kind!=="pipeline"&&!equalPoint(from,e.at)&&!equalPoint(to,e.at)&&intersectsBuilding(from,to,e));
+ return entities.some(e=>e.kind!=="pipeline"&&(!isOilBuilding(e.kind)||(!equalPoint(from,e.at)&&!equalPoint(to,e.at)))&&intersectsBuilding(from,to,e));
 }
 export function upgradeAllowed(entities:Entity[],b:Building,level:number){
  return !entities.some(e=>e.kind==="pipeline"&&!equalPoint(e.from,b.at)&&!equalPoint(e.to,b.at)&&intersectsBuilding(e.from,e.to,b,level));

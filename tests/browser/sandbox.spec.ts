@@ -95,5 +95,11 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
  await page.screenshot({path:"test-results/sandbox-baku.png"});
  await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
+ await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="oilcreek"]').click();
+ await expect(page.locator("#sandboxCityKind")).toBeEnabled({timeout:30000});
+ await expect(page.locator("#sandboxCityKind option")).toHaveCount(21);
+ await page.locator("#sandboxCityKind").selectOption("cottage");await page.locator("#sandboxCityBuild").click();
+ await expect(page.locator("#sandboxCityBuild")).toHaveAttribute("aria-pressed","true");
+ await page.keyboard.press("Escape");await expect(page.locator("#startMenu")).toBeVisible();
  expect(aerialRequests).toEqual([]);
 });

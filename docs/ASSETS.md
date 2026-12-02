@@ -43,3 +43,6 @@ All sandbox maps use a texture-free TSL sky gradient (pale blue horizon to blue 
 
 ### Horizon-only haze
 The daytime background reaches clear blue (#63b2f7) within approximately 0.86° above the world horizon. Only the narrow horizon band transitions into the pale blue terrain fog (#c9e6fa); the lower background matches distant fog to hide the terrain cutoff. Distance fog applies to scene objects, not to the renderer background. Terrain fog starts at 5200 m and ends at 8500 m. Camera, geometry, textures, lighting and render resolution remain unchanged. No clouds or additional draw calls beyond the existing background.
+
+## City construction catalogue
+Nine original industrial, logistics, financial and public models plus twelve residential variants. Single level, shared geometry templates, ordinary collision and terrain checks. No new economic activity, oil flow, upgrades or residents. Aquatic terminal is a visual module with a stylized water inset, not navigable water. Models are not year-restricted in development.

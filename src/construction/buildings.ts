@@ -1,7 +1,11 @@
-export type BuildingKind="well"|"storage";
+import {CITY_BUILDINGS,isCityKind,type CityKind} from "./city-buildings.ts";
+export {CITY_BUILDINGS,CITY_KINDS,isCityKind,type CityKind} from "./city-buildings.ts";
+export type OilBuildingKind="well"|"storage";
+export type BuildingKind=OilBuildingKind|CityKind;
+export const isOilBuilding=(kind:string):kind is OilBuildingKind=>kind==="well"||kind==="storage";
 export interface BuildingSpec {name:string;width:number;depth:number;description:string}
 const spec=(name:string,width:number,depth:number,description:string):BuildingSpec=>({name,width,depth,description});
-export const BUILDINGS:Record<BuildingKind,readonly BuildingSpec[]>={
+export const BUILDINGS:Record<OilBuildingKind,readonly BuildingSpec[]>={
  well:[
  spec("Cabezal básico",8,8,"Cabezal y válvulas de salida"),
  spec("Cabezal reforzado",12,8,"Cabezal elevado y equipo auxiliar"),
@@ -28,4 +32,6 @@ export const BUILDINGS:Record<BuildingKind,readonly BuildingSpec[]>={
  ]
 };
 export function normalizeLevel(level:number=1){return Number.isFinite(level)?Math.max(1,Math.min(10,Math.trunc(level))):1;}
-export function buildingSpec(kind:BuildingKind,level=1){return BUILDINGS[kind][normalizeLevel(level)-1];}
+export function buildingSpec(kind:BuildingKind,level=1){return isCityKind(kind)?CITY_BUILDINGS[kind]:BUILDINGS[kind][normalizeLevel(level)-1];}
+
+export function buildingLevel(kind:BuildingKind,level=1){return isCityKind(kind)?1:normalizeLevel(level);}

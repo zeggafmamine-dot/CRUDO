@@ -1,5 +1,5 @@
 import {el} from "./dom.ts";
-import {BUILDINGS,buildingSpec,type BuildingKind} from "../construction/buildings.ts";
+import {BUILDINGS,buildingSpec,CITY_BUILDINGS,CITY_KINDS,isCityKind,type OilBuildingKind} from "../construction/buildings.ts";
 import {PIPE_LEVELS,pipeSpec,wellRate,storageCapacity,type Reading} from "../construction/flow.ts";
 import type {Crossing} from "../construction/pipes.ts";
 import {counts,type Entity,type Tool} from "../construction/sandbox.ts";
@@ -19,10 +19,12 @@ export function mountSandbox(onExit:()=>void){
  const format=(n:number)=>Math.round(n).toLocaleString("es-ES");
  const options=()=>PIPE_LEVELS.map((p,i)=>new Option("N"+(i+1)+" · "+p.name,String(i+1)));
  pipeSelect.replaceChildren(...options());changePipe.replaceChildren(...options());
- let activeTool:Tool="well";const levels:Record<BuildingKind,number>={well:1,storage:1};
- function describe(kind:BuildingKind){const s=buildingSpec(kind,levels[kind]);levelInfo.textContent=s.width+" × "+s.depth+" m · "+s.description+" · "+format(kind==="well"?wellRate(levels[kind]):storageCapacity(levels[kind]))+(kind==="well"?" bbl/día":" bbl");}
+ const citySelect=el<HTMLSelectElement>("sandboxCityKind"),cityButton=el<HTMLButtonElement>("sandboxCityBuild"),cityInfo=el("sandboxCityInfo");
+ for(const category of new Set(CITY_KINDS.map(k=>CITY_BUILDINGS[k].category))){const g=document.createElement("optgroup");g.label=category;for(const k of CITY_KINDS.filter(k=>CITY_BUILDINGS[k].category===category))g.append(new Option(CITY_BUILDINGS[k].name,k));citySelect.append(g);}
+ let activeTool:Tool="well";const levels:Record<OilBuildingKind,number>={well:1,storage:1};
+ function describe(kind:OilBuildingKind){const s=buildingSpec(kind,levels[kind]);levelInfo.textContent=s.width+" × "+s.depth+" m · "+s.description+" · "+format(kind==="well"?wellRate(levels[kind]):storageCapacity(levels[kind]))+(kind==="well"?" bbl/día":" bbl");}
  function select(tool:Tool){
-  activeTool=tool;for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.buildTool===tool));scene?.setTool(tool);
+  activeTool=tool;cityButton.setAttribute("aria-pressed",String(isCityKind(tool)));if(isCityKind(tool)){citySelect.value=tool;const s=buildingSpec(tool);cityInfo.textContent=s.width+" × "+s.depth+" m · "+s.description;}for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.buildTool===tool));scene?.setTool(tool);
   levelPanel.hidden=tool!=="well"&&tool!=="storage";pipePanel.hidden=tool!=="pipeline";
   if(tool==="pipeline"){pipeInfo.textContent=format(pipeSpec(Number(pipeSelect.value)).capacity)+" bbl/día";scene?.setPipeLevel(Number(pipeSelect.value));}
   if(tool==="well"||tool==="storage"){
@@ -30,13 +32,18 @@ export function mountSandbox(onExit:()=>void){
    levelSelect.value=String(levels[tool]);describe(tool);scene?.setLevel(levels[tool]);
   }
  }
+ cityButton.onclick=()=>{if(isCityKind(citySelect.value))select(citySelect.value);};
+ citySelect.onchange=()=>{if(isCityKind(citySelect.value))select(citySelect.value);};
  levelSelect.onchange=()=>{if(activeTool==="well"||activeTool==="storage"){levels[activeTool]=Number(levelSelect.value);describe(activeTool);scene?.setLevel(levels[activeTool]);}};
  pipeSelect.onchange=()=>{pipeInfo.textContent=format(pipeSpec(Number(pipeSelect.value)).capacity)+" bbl/día";scene?.setPipeLevel(Number(pipeSelect.value));};
  upgrade.onclick=()=>scene?.upgradeSelected();drain.onclick=()=>scene?.drainSelected();speed.onchange=()=>scene?.setSpeed(Number(speed.value));
  toggle.onclick=()=>scene?.toggleSelected();changePipe.onchange=()=>scene?.changeSelectedPipe(Number(changePipe.value));
  function inspect(entity:Entity|null,r:Reading|null,canUpgrade=false){
-  inspector.hidden=!entity||!r;if(!entity||!r)return;
+  inspector.hidden=!entity;if(!entity)return;
   if(activeTool!=="operate"&&activeTool!=="navigate"){activeTool="operate";for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.buildTool==="operate"));levelPanel.hidden=true;pipePanel.hidden=true;}
+  cityButton.setAttribute("aria-pressed","false");
+  if(isCityKind(entity.kind)){const s=buildingSpec(entity.kind);inspectTitle.textContent=s.name;inspectState.removeAttribute("data-signal");inspectState.textContent="Edificio · modelo inicial";inspectStats.textContent=s.width+" × "+s.depth+" m · "+s.description;upgrade.hidden=true;drain.hidden=true;toggle.hidden=true;changePipe.hidden=true;return;}
+  if(!r){inspector.hidden=true;return;}
   upgrade.hidden=entity.kind==="pipeline";upgrade.disabled=!canUpgrade;upgrade.textContent=(entity.level??1)>=10?"Nivel máximo":canUpgrade?"Mejorar al nivel "+((entity.level??1)+1):"Sin espacio para mejorar";drain.hidden=entity.kind!=="storage";
   inspectTitle.textContent=entity.kind==="pipeline"?"Tubería N"+(entity.level??1):buildingSpec(entity.kind,entity.level).name+" · N"+(entity.level??1);
   inspectState.dataset.signal=r.signal;
@@ -59,15 +66,16 @@ export function mountSandbox(onExit:()=>void){
  return async function enter(mapId:SandboxMapId){
   controller?.abort();const abort=new AbortController();controller=abort;
   const id=++generation;screen.hidden=false;status.textContent="Preparando relieve y motor gráfico…";el("sandboxBackend").textContent="";el("sandboxMapTitle").textContent=SANDBOX_MAPS[mapId].title+" · 3.072 × 3.072 m";
-  const previous=counts(entities[mapId]);el("sandboxCounts").textContent=previous.well+" pozos · "+previous.storage+" depósitos · "+previous.pipeline+" tuberías";el("sandboxExit").focus();
-  for(const b of buttons)b.disabled=true;levelSelect.disabled=true;
+  const summary=(list:Entity[])=>{const n=counts(list),city=list.filter(e=>isCityKind(e.kind)).length;return n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías"+(city?" · "+city+" edificios":"");};
+  el("sandboxCounts").textContent=summary(entities[mapId]);el("sandboxExit").focus();
+  for(const b of buttons)b.disabled=true;levelSelect.disabled=true;citySelect.disabled=true;cityButton.disabled=true;
   const canvas=document.createElement("canvas");canvas.id="sandboxCanvas";canvas.dataset.map=mapId;canvas.setAttribute("aria-label","Terreno industrial 3D");canvasHost.replaceChildren(canvas);
   try{
    const {IndustrialSandbox}=await import("../graphics/local3d/scene.ts");
-   const instance=await IndustrialSandbox.create(canvas,entities[mapId],(next,message)=>{if(id!==generation)return;entities[mapId]=next;const n=counts(next);el("sandboxCounts").textContent=n.well+" pozos · "+n.storage+" depósitos · "+n.pipeline+" tuberías";status.textContent=message;},mapId,abort.signal,(entity,reading,canUpgrade)=>{if(id===generation)inspect(entity,reading,canUpgrade);},askCrossing);
+   const instance=await IndustrialSandbox.create(canvas,entities[mapId],(next,message)=>{if(id!==generation)return;entities[mapId]=next;el("sandboxCounts").textContent=summary(next);status.textContent=message;},mapId,abort.signal,(entity,reading,canUpgrade)=>{if(id===generation)inspect(entity,reading,canUpgrade);},askCrossing);
    if(id!==generation){instance.dispose();return;}
    scene=instance;instance.setGrid(gridVisible);instance.setSpeed(Number(speed.value));el("sandboxBackend").textContent=instance.backend;
-   for(const b of buttons)b.disabled=false;levelSelect.disabled=false;select("well");
+   for(const b of buttons)b.disabled=false;levelSelect.disabled=false;citySelect.disabled=false;cityButton.disabled=false;select("well");
   }catch(e){if(id===generation)status.textContent="No se pudo iniciar la escena 3D: "+String(e);}
  };
 }

@@ -1,4 +1,4 @@
-import {buildingSpec,normalizeLevel,type BuildingKind} from "./buildings.ts";
+import {buildingSpec,normalizeLevel,buildingLevel,isOilBuilding,type BuildingKind} from "./buildings.ts";
 import {canPlace,snap,type Building,type Entity,type Pipe,type Point} from "./sandbox.ts";
 import {equalPoint,upgradeAllowed} from "./pipes.ts";
 
@@ -13,9 +13,10 @@ export function hitBuilding(entities:Entity[],p:Point):Building|undefined{
 export function createBuilding(entities:Entity[],kind:BuildingKind,point:Point,level:number,nextId:()=>string):Building|null{
  const at=snap(point);
  if(!canPlace(entities,kind,at,level))return null;
- return {id:nextId(),kind,at,level,running:true,stock:0};
+ return {id:nextId(),kind,at,level:buildingLevel(kind,level),running:true,stock:0};
 }
 export function canUpgradeBuilding(entities:Entity[],e:Building):boolean{
+ if(!isOilBuilding(e.kind))return false;
  const next=normalizeLevel(e.level)+1;
  return next<=10&&canPlace(entities.filter(x=>x.id!==e.id),e.kind,e.at,next)&&upgradeAllowed(entities,e,next);
 }
