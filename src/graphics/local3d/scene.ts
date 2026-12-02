@@ -17,6 +17,7 @@ import {roadNetwork} from "../../construction/road-network.ts";
 import {roadModel} from "./models/roads.ts";
 import {newYorkLayout} from "../../construction/newyork-layout.ts";
 import {UrbanAnimation} from "./urban-animation.ts";
+import type {OilField} from "../../construction/oil-geology.ts";
 export class IndustrialSandbox {
  private renderer:THREE.WebGPURenderer;
  private scene=new THREE.Scene();
@@ -41,8 +42,8 @@ export class IndustrialSandbox {
  private frame=0;private observer:ResizeObserver;private down:{x:number;y:number}|null=null;private disposed=false;
  private dirty=true;
  readonly backend:string;
- private constructor(private canvas:HTMLCanvasElement,renderer:THREE.WebGPURenderer,entities:Entity[],private changed:(entities:Entity[],message:string)=>void,private inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void,private crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">){
-  this.renderer=renderer;this.simulation=new IndustrialSimulation(entities);
+ private constructor(private canvas:HTMLCanvasElement,renderer:THREE.WebGPURenderer,entities:Entity[],private changed:(entities:Entity[],message:string)=>void,private inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void,private crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">,field?:OilField){
+  this.renderer=renderer;this.simulation=new IndustrialSimulation(entities,0,1,field);
   this.backend=(renderer as unknown as {backend:{isWebGPUBackend?:boolean}}).backend.isWebGPUBackend?"WebGPU":"WebGL 2";
   this.view=new SandboxCamera(canvas,()=>{this.dirty=true;});
   this.picker=new SandboxPicking(canvas,this.camera,this.terrain,this.objects);
@@ -60,9 +61,9 @@ export class IndustrialSandbox {
   credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
   this.syncReadings();this.frame=requestAnimationFrame(this.loop);this.report("Selecciona una herramienta y haz clic en el terreno.");
  }
- static async create(canvas:HTMLCanvasElement,entities:Entity[]|undefined,changed:(entities:Entity[],message:string)=>void,mapId:SandboxMapId="oilcreek",signal?:AbortSignal,inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void=()=>{},crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">=async()=>"cancel"){
+ static async create(canvas:HTMLCanvasElement,entities:Entity[]|undefined,changed:(entities:Entity[],message:string)=>void,mapId:SandboxMapId="oilcreek",signal?:AbortSignal,inspected:(entity:Entity|null,reading:Reading|null,canUpgrade?:boolean)=>void=()=>{},crossing:(c:Crossing,allowBridge:boolean)=>Promise<"join"|"bridge"|"cancel">=async()=>"cancel",field?:OilField){
   const renderer=new THREE.WebGPURenderer({canvas,antialias:true,alpha:false,forceWebGL:new URLSearchParams(location.search).get("gpu")==="webgl"});
-  try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities??(mapId==="newyork"?newYorkLayout():[]),changed,inspected,crossing);}
+  try{await Promise.all([renderer.init(),loadRealMap(mapId,signal)]);if(signal?.aborted)throw new DOMException("Carga cancelada","AbortError");return new IndustrialSandbox(canvas,renderer,entities??(mapId==="newyork"?newYorkLayout():[]),changed,inspected,crossing,field);}
   catch(e){renderer.dispose();throw e;}
  }
  private resize(){const b=this.canvas.parentElement!.getBoundingClientRect();const w=Math.max(1,b.width),h=Math.max(1,b.height);this.view.resize(w,h);this.renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));this.renderer.setSize(w,h,false);this.dirty=true;}
@@ -71,9 +72,10 @@ export class IndustrialSandbox {
   this.view.wheel(event.deltaY,event.deltaMode,this.canvas.clientHeight||1);
   this.marker.visible=false;this.clearLine();this.dirty=true;
  };
+ get geologicalEntities(){return this.entities;}
  private loop=(now:number)=>{
   if(this.disposed)return;
-  if(this.simulation.tick(now,document.hidden)){this.syncReadings();this.canvas.dataset.simDay=this.simulation.day.toFixed(2);}
+  if(this.simulation.tick(now,document.hidden)){this.syncReadings();this.canvas.dataset.simDay=this.simulation.day.toFixed(2);this.canvas.dispatchEvent(new Event("geology-update"));}
   const animated=this.urban.tick(now,this.simulation.speed,document.hidden);
   if(this.view.step(now)||this.dirty||animated){
    this.camera.updateMatrixWorld(true);
@@ -152,7 +154,7 @@ export class IndustrialSandbox {
  private removeMesh(id:string){const mesh=this.meshes.get(id);if(mesh){this.objects.remove(mesh);disposeObject(mesh);this.meshes.delete(id);}if(this.selectedId===id){this.selectedId=null;this.inspected(null,null);}this.dirty=true;}
  private remove(id:string){const removed=this.simulation.remove(id);if(removed){this.removeMesh(id);if(removed.kind==="road")this.rebuildRoadNetwork();this.syncReadings();}}
  setUrbanAnimation(enabled:boolean){this.urban.setEnabled(enabled);this.dirty=true;this.canvas.dataset.urbanAnimation=String(enabled);}
- private report(message:string){const entities=this.entities;if(this.urban.update(entities)){const c=this.urban.counts;
+ private report(message:string){this.canvas.dispatchEvent(new Event("geology-update"));const entities=this.entities;if(this.urban.update(entities)){const c=this.urban.counts;
   this.canvas.dataset.population=String(c.population);this.canvas.dataset.pedestrians=String(c.pedestrians);this.canvas.dataset.cars=String(c.cars);this.canvas.dataset.chimneys=String(c.chimneys);const label=this.canvas.parentElement?.querySelector<HTMLElement>("#sandboxActivity")??document.getElementById("sandboxActivity");if(label)label.textContent="Población estimada: "+c.population.toLocaleString("es-ES")+" · Peatones: "+c.pedestrians+" · Coches: "+c.cars;this.dirty=true;
  }this.changed(entities,message);}
  private place(p:Point){

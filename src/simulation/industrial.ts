@@ -4,11 +4,12 @@ import {intersections,pipeBlocked,type Crossing} from "../construction/pipes.ts"
 import {planPipeline,type CrossingChoice} from "../construction/pipeline-plan.ts";
 import {createBuilding,canUpgradeBuilding,upgradeBuilding,toggleBuilding,drainStorage,normalizePipeLevel} from "../construction/operations.ts";
 import {FlowSolver,DAYS_PER_SECOND,type Reading} from "../construction/flow.ts";
+import {OilField,type OilFieldSnapshot} from "../construction/oil-geology.ts";
 import {planRoadPlacement,type Road,type RoadKind} from "../construction/roads.ts";
 
 export type ConnectResult={status:"ready";pipe:Pipe;updated:Pipe[]}|{status:"cancelled"}|{status:"invalid";message:string};
 export type UndoResult={removed:Entity;updated:Pipe[]};
-export interface IndustrialSnapshot {day:number;speed:number;entities:Entity[]}
+export interface IndustrialSnapshot {day:number;speed:number;entities:Entity[];geology?:OilFieldSnapshot}
 
 /** Industrial state and actions; no renderer, DOM, animation frame or browser clock. */
 export class IndustrialSimulation {
@@ -22,7 +23,7 @@ export class IndustrialSimulation {
  private timeSpeed=1;
  private readings=new Map<string,Reading>();
  private readonly flow=new FlowSolver();
- constructor(entities:Entity[]=[],day=0,speed=1){
+ constructor(entities:Entity[]=[],day=0,speed=1,readonly field?:OilField){
   // Keep the existing session entity references for the browser adapter.
   // Use snapshot()/restore() for isolated copies and headless experiments.
   this.state=entities.slice();this.serial=entities.length;
@@ -38,17 +39,17 @@ export class IndustrialSimulation {
  reading(id:string){return this.readings.get(id)??null;}
  buildings(){return this.state.filter(isBuilding);}
  pipes(){return this.state.filter((e):e is Pipe=>e.kind==="pipeline");}
- snapshot():IndustrialSnapshot{return {day:this.day,speed:this.speed,entities:structuredClone(this.state)};}
- static restore(snapshot:IndustrialSnapshot){return new IndustrialSimulation(structuredClone(snapshot.entities),snapshot.day,snapshot.speed);}
+ snapshot():IndustrialSnapshot{return {day:this.day,speed:this.speed,entities:structuredClone(this.state),...(this.field?{geology:this.field.snapshot()}:{})};}
+ static restore(snapshot:IndustrialSnapshot){return new IndustrialSimulation(structuredClone(snapshot.entities),snapshot.day,snapshot.speed,snapshot.geology?OilField.restore(snapshot.geology):undefined);}
  private nextId(){let id:string;do{id="local-"+(++this.serial);}while(this.get(id));return id;}
- private refresh(){this.readings=this.flow.solve(this.state,0);}
+ private refresh(){this.readings=this.flow.solve(this.state,0,this.field);}
  private changed(){this.revision++;this.refresh();}
  setSpeed(speed:number){this.timeSpeed=[0,1,4].includes(speed)?speed:1;}
  /** Deterministic simulated days, independent of render speed or real time. */
  advance(days:number){
   days=Number.isFinite(days)?Math.max(0,days):0;
   if(this.connecting)return;
-  this.elapsedDays+=days;this.readings=this.flow.solve(this.state,days);
+  this.elapsedDays+=days;this.readings=this.flow.solve(this.state,days,this.field);
  }
  /** Optional real-time adapter, driven by timestamps supplied by the caller. */
  tick(now:number,suspended=false):boolean{
