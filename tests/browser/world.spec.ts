@@ -25,11 +25,11 @@ test("GPU fallback, eight scenarios, historical panel, clock and save",async({pa
  await expect(page.locator("#introTitle")).toContainText("Los pioneros");
  await expect(page.locator("#introStatus")).toContainText("Mapa histórico preparado",{timeout:30000});
  await page.getByRole("button",{name:"Comenzar la partida"}).click();
- await expect(page.locator("#hqCityList button")).toHaveCount(1);await expect(page.locator("#hqCityList")).not.toContainText("Monterrey");await chooseHeadquarters(page);
+ await expect(page.locator("#hqSelection")).toBeVisible();await expect(page.locator("main")).toHaveJSProperty("inert",true);await expect(page.locator("#hqCityList button")).toHaveCount(1);await expect(page.locator("#hqCityList")).not.toContainText("Monterrey");await chooseHeadquarters(page);await expect(page.locator("main")).toHaveJSProperty("inert",false);
  await expect(page.locator("#status")).toContainText("WebGL 2");
  await expect(page.locator("#year")).toHaveText("01/01/1866");
  await expect(page.locator("#mapCities .industrial-city:visible")).toHaveCount(1);
- await expect(page.locator("#mapCities .industrial-city:visible")).toContainText("Pittsburgh");
+ await expect(page.locator("#mapCities .is-headquarters:visible")).toContainText("Pittsburgh");
  const box=await page.locator("#map").boundingBox();if(!box)throw Error("canvas");
  await page.mouse.click(box.x+(-79.66+180)/360*box.width,box.y+(90-41.61)/180*box.height);
  await expect(page.locator("#oilName")).toContainText("United States");
@@ -78,8 +78,9 @@ test("development date selector jumps forward and backward without advancing the
  await input.fill("1900-06-15");await page.locator("#devDateApply").click();
  await expect(dialog).toBeHidden();await expect(page.locator("#year")).toHaveText("15/06/1900");
  await expect(page.locator("#borderYear")).toContainText("Mapa histórico de 1900",{timeout:30000});
+ await expect(page.locator("#mapCities .industrial-city:visible").filter({hasText:"Monterrey"})).toBeVisible();
  await expect(page.locator("#pause")).toHaveAttribute("aria-pressed","true");
- await expect(page.locator("#mapCities .industrial-city:visible")).toContainText("Pittsburgh");
+ await expect(page.locator("#mapCities .is-headquarters:visible")).toContainText("Pittsburgh");
  await open.click();await input.fill("1901-02-03");await page.locator("#devDateApply").click();
  await expect(page.locator("#year")).toHaveText("03/02/1901");await expect(page.locator("#borderYear")).toContainText("1900");
  await open.click();await input.fill("1866-01-01");await page.locator("#devDateApply").click();
