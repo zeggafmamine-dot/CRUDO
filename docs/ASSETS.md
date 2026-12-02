@@ -46,3 +46,6 @@ The daytime background reaches clear blue (#63b2f7) within approximately 0.86° 
 
 ## City construction catalogue
 Nine original industrial, logistics, financial and public models plus twelve residential variants. Single level, shared geometry templates, ordinary collision and terrain checks. No new economic activity, oil flow, upgrades or residents. Aquatic terminal is a visual module with a stylized water inset, not navigable water. Models are not year-restricted in development.
+
+## Industrial cities (world map)
+161 original gameplay city seeds, approximate geographic centres, provisional industrial activation years (not historical founding dates or economic evidence). Industrialization proxy grows two points annually and unlocks the first eligible city at 20/100. One city per current historical territory, chosen by earliest activation; territorial ownership recomputed on border updates, not modern country codes. Regions without a mapped seed have no automatic city. Grey 10px markers, name above, overlap culling and pooled DOM, no oil or economy dependency and no save schema change. Both map styles share the same catalogue. This is a preliminary progression model, not an actual industrial economy.
