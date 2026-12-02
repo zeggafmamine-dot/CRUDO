@@ -2,9 +2,9 @@
 export const MAP_HALF=1536;
 const HALF=MAP_HALF,R=6378137,W=2*Math.PI*R,Z=14,N=256*2**Z;
 export const SANDBOX_MAPS={
- oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Small Rock Grass"},
- permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Desert Cracked Soil / Small Rock Grass (respaldo)"},
- santapaula:{title:"Santa Paula · California",lat:34.43,lon:-119.07,material:"Rock With Lichen / Small Rock Grass (respaldo)"}
+ oilcreek:{title:"Oil Creek · Pensilvania",lat:41.59,lon:-79.68,material:"Hierba / tierra / roca"},
+ permian:{title:"McCamey · Texas",lat:31.10,lon:-102.21,material:"Suelo árido / tierra / roca"},
+ santapaula:{title:"Santa Paula · California",lat:34.43,lon:-119.07,material:"Hierba seca / suelo árido / roca"}
 };
 const px=x=>(x/W+.5)*N,py=y=>(.5-y/W)*N;
 const attribution=id=>SANDBOX_MAPS[id].title+" · Relieve: USGS 3DEP / Mapzen / AWS Terrain Tiles";

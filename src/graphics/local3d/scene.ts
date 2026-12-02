@@ -17,7 +17,7 @@ export class IndustrialSandbox {
  private view:SandboxCamera;
  private get camera(){return this.view.camera;}
  private picker:SandboxPicking;
- private terrain=createTerrain(()=>{this.dirty=true;});
+ private terrain=createTerrain(()=>{this.dirty=true;this.canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);});
  private objects=new THREE.Group();
  private marker=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.5,0,-.5),new THREE.Vector3(.5,0,-.5),new THREE.Vector3(.5,0,.5),new THREE.Vector3(-.5,0,.5)]),new THREE.LineBasicMaterial({color:"#e4b75b",depthTest:false}));
  private level=1;private pipeLevel=1;
@@ -40,6 +40,7 @@ export class IndustrialSandbox {
   this.view=new SandboxCamera(canvas,()=>{this.dirty=true;});
   this.picker=new SandboxPicking(canvas,this.camera,this.terrain,this.objects);
   canvas.addEventListener("wheel",this.onWheel,{capture:true,passive:false});
+  canvas.dataset.terrainMaterial="splat-pbr-3";canvas.dataset.terrainTextures=String(this.terrain.loadedTextures);
   this.scene.add(this.terrain.group,this.terrain.grid);
   this.scene.add(new THREE.HemisphereLight("#e3edff","#727056",1.3));
   const sun=new THREE.DirectionalLight("#fff1d2",2.3);sun.position.set(-180,130,100);this.scene.add(sun);
@@ -49,7 +50,7 @@ export class IndustrialSandbox {
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement!);this.resize();
   canvas.addEventListener("pointerdown",this.onDown);canvas.addEventListener("pointerup",this.onUp);canvas.addEventListener("pointermove",this.onMove);canvas.addEventListener("pointerleave",this.onLeave);
   canvas.title=realMap.height?realMap.attribution:SANDBOX_MAPS[realMap.id].title+" · Terreno sintético de respaldo: datos reales no disponibles";
-  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=(realMap.height?realMap.attribution:canvas.title)+" · Material: "+SANDBOX_MAPS[realMap.id].material+" (3DTexel CC0) / color procedural";
+  const credit=document.createElement("div");credit.dataset.realMapCredit="";credit.textContent=(realMap.height?realMap.attribution:canvas.title)+" · Material: "+SANDBOX_MAPS[realMap.id].material+" (Poly Haven CC0) / respaldo procedural";
   credit.style.cssText="position:absolute;bottom:5px;left:8px;z-index:2;background:#111b;color:#fff;padding:3px 6px;font:10px system-ui;pointer-events:none;max-width:90%";canvas.parentElement!.append(credit);
   this.syncReadings();this.frame=requestAnimationFrame(this.loop);this.report("Selecciona una herramienta y haz clic en el terreno.");
  }

@@ -11,6 +11,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.goto("/?gpu=webgl");
  await page.locator("#dev3dMode").click();await expect(page.locator("#sandboxMapMenu")).toBeVisible();await expect(page.locator("#sandboxMapMenu [data-sandbox-map]")).toHaveCount(3);await page.locator('[data-sandbox-map="oilcreek"]').click();await expect(page.locator("#sandboxBackend")).toHaveText("WebGL 2",{timeout:30000});
  await expect(page.locator(".sandbox-header")).toContainText("3.072 × 3.072 m");
+ await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-terrain-material","splat-pbr-3");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
  const canvas=page.locator("#sandboxCanvas");
  const distance=async()=>Number(await canvas.getAttribute("data-camera-distance"));
@@ -41,6 +42,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="permian"]').click();
  await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-map","permian");
+ await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-terrain-material","splat-pbr-3");
  await expect(page.locator("#sandboxMapTitle")).toContainText("McCamey");
  await expect(page.locator("#sandboxMapTitle")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
@@ -69,6 +71,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await page.locator("#dev3dMode").click();await page.locator('[data-sandbox-map="santapaula"]').click();
  await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-map","santapaula");
+ await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-terrain-material","splat-pbr-3");
  await expect(page.locator("#sandboxMapTitle")).toContainText("Santa Paula");
  await expect(page.locator("#sandboxMapTitle")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCounts")).toHaveText("0 pozos · 0 depósitos · 0 tuberías");
