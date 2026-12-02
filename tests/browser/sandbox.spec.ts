@@ -13,6 +13,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator(".sandbox-header")).toContainText("3.072 × 3.072 m");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-terrain-material","splat-pbr-3");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-grid","false");
+ await page.locator("#sandboxGeology").click();await expect(page.locator(".geology-board")).toBeVisible();await expect(page.locator(".geology-board")).toHaveAttribute("data-cells","4096");await expect(page.locator("#sandboxCanvas")).toBeHidden();await page.screenshot({path:"test-results/oil-geology.png"});await page.locator("#sandboxGeology").click();await expect(page.locator(".geology-board")).toBeHidden();await expect(page.locator("#sandboxCanvas")).toBeVisible();
  const canvas=page.locator("#sandboxCanvas");
  await expect(canvas).toHaveAttribute("data-atmosphere","clear-horizon");
  await expect(canvas).toHaveAttribute("data-exterior-meshes","8");
@@ -41,7 +42,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await click(.50,.50);await expect(page.locator("#sandboxCounts")).toContainText("1 pozos");
  await page.locator('[data-build-tool="storage"]').click();await click(.60,.54);await expect(page.locator("#sandboxCounts")).toContainText("1 depósitos");
  await page.locator('[data-build-tool="pipeline"]').click();await expect(page.locator("#sandboxPipeLevel option")).toHaveCount(5);await page.locator("#sandboxPipeLevel").selectOption("2");await click(.50,.50);await expect(page.locator("#sandboxStatus")).toContainText("destino");await click(.60,.54);await expect(page.locator("#sandboxCounts")).toContainText("1 tuberías");
- await page.locator('[data-build-tool="operate"]').click();await click(.50,.50);await expect(page.locator("#sandboxInspector")).toBeVisible();await expect(page.locator("#sandboxToggleRunning")).toBeVisible({timeout:5000});await page.locator("#sandboxToggleRunning").click();await expect(page.locator("#sandboxInspectState")).toHaveAttribute("data-signal","red");await page.locator("#sandboxToggleRunning").click();await expect(page.locator("#sandboxInspectState")).not.toHaveAttribute("data-signal","red");await expect(page.locator("#sandboxUpgrade")).toBeEnabled();await page.locator("#sandboxUpgrade").click();await expect(page.locator("#sandboxInspectTitle")).toContainText("N2");
+ await page.locator('[data-build-tool="operate"]').click();await click(.50,.50);await expect(page.locator("#sandboxInspector")).toBeVisible();await expect(page.locator("#sandboxToggleRunning")).toBeVisible({timeout:5000});await page.locator("#sandboxToggleRunning").click();await expect(page.locator("#sandboxInspectState")).toHaveAttribute("data-signal","red");await page.locator("#sandboxToggleRunning").click();await expect(page.locator("#sandboxToggleRunning")).toHaveText("Parar");await expect(page.locator("#sandboxUpgrade")).toBeEnabled();await page.locator("#sandboxUpgrade").click();await expect(page.locator("#sandboxInspectTitle")).toContainText("N2");await expect(page.locator("#sandboxInspectStats")).toContainText("Radio 90 m");await page.locator("#sandboxGeology").click();await expect(page.locator(".geology-board")).toHaveAttribute("data-wells","1");await page.locator("#sandboxGeology").click();
  await page.screenshot({path:"test-results/sandbox-3d.png"});
  await page.locator("#sandboxOverview").click();await page.waitForTimeout(600);await page.screenshot({path:"test-results/sandbox-overview.png"});
  await page.locator("#sandboxResetCamera").click();
@@ -113,7 +114,7 @@ test("construction sandbox places well, tank, pipe and preserves session",async(
  await expect(page.locator('[data-build-tool="well"]')).toBeEnabled({timeout:30000});
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-map","newyork");
  await expect(page.locator("#sandboxCanvas")).toHaveAttribute("data-elevation-source","procedural");
- await expect(page.locator("#sandboxMapTitle")).toContainText("Nueva York");
+ await expect(page.locator("#sandboxMapTitle")).toContainText("Nueva York");await expect(page.locator("#sandboxGeology")).toBeHidden();
  const cityCounts=await page.locator("#sandboxCounts").textContent();const n=Number(cityCounts?.match(/(\d+) edificios/)?.[1]);
  expect(n).toBeGreaterThanOrEqual(550);expect(n).toBeLessThanOrEqual(700);
  expect(Number(await page.locator("#sandboxCanvas").getAttribute("data-pedestrians"))).toBeGreaterThanOrEqual(500);
